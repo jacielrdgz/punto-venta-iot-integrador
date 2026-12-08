@@ -1,0 +1,9 @@
+# Credenciales del ESP32 (usar secrets_example.h como plantilla)
+ESP32/punto_venta_esp32/secrets.h
+
+# Configuración local de Claude Code
+.claude/
+
+# Sistema operativo
+.DS_Store
+Thumbs.db
