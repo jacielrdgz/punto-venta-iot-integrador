@@ -17,6 +17,13 @@ class UsuariosViewModel extends AsyncViewModel<UsuariosData> {
     'CANCELACIONES', 'REPORTES', 'ESTACIONES',
   ];
 
+  /// Nombres que muestra la web para cada permiso.
+  static const etiquetasPermiso = {
+    'USUARIOS': 'Usuarios', 'PRODUCTOS': 'Productos', 'VENTAS': 'Ventas', 'ALMACENES': 'Almacenes', //
+    'CONCEPTOS': 'Conceptos', 'MOVIMIENTOS': 'Movimientos', 'CANCELACIONES': 'Cancelar ventas',
+    'REPORTES': 'Reportes', 'ESTACIONES': 'Estaciones',
+  };
+
   String vista = 'servidor'; // servidor | local
 
   @override

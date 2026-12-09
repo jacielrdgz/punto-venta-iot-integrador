@@ -25,54 +25,10 @@ class _LoginScreenState extends State<LoginScreen> {
     super.initState();
     _vm
       ..addListener(() => setState(() {}))
-      ..escucharRfid();
+      ..cargarEstaciones();
   }
 
   Future<void> _login() => run(context, () => _vm.login(_usuario.text, _password.text));
-
-  Future<void> _simularTarjeta() async {
-    if (Session.i.estacionHash.isEmpty) {
-      return toast(context, 'Primero configura el estacion_hash (engrane)', error: true);
-    }
-    final uid = TextEditingController();
-    final token = TextEditingController(text: LoginViewModel.loginUidToken);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AppDialog(
-        icon: Icons.badge_outlined,
-        title: 'Simular tarjeta RFID',
-        subtitle: 'Hace el mismo POST /login_uid que la placa ESP32',
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Pasar tarjeta')),
-        ],
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Field('UID de la tarjeta', child: TextField(controller: uid, style: ts(14, mono: true))),
-          Field('LOGIN_UID_TOKEN', child: TextField(controller: token, obscureText: true)),
-        ]),
-      ),
-    );
-    if (ok != true || !mounted || uid.text.trim().isEmpty || token.text.isEmpty) return;
-    await run(context, () => _vm.simularTarjeta(uid.text.trim(), token.text));
-  }
-
-  Future<void> _configurarEstacion() async {
-    final ctrl = TextEditingController(text: Session.i.estacionHash);
-    final hash = await showDialog<String>(
-      context: context,
-      builder: (c) => AppDialog(
-        icon: Icons.settings_outlined,
-        title: 'Estación',
-        subtitle: 'Hash de la estación (caja) que escucha el lector RFID',
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text), child: const Text('Guardar')),
-        ],
-        child: Field('estacion_hash', child: TextField(controller: ctrl, style: ts(14, mono: true))),
-      ),
-    );
-    if (hash != null) await _vm.configurarEstacion(hash);
-  }
 
   @override
   void dispose() {
@@ -87,14 +43,17 @@ class _LoginScreenState extends State<LoginScreen> {
     final denegado = _estado == 'denegado';
     final autorizado = _estado == 'autorizado';
     final sinRfid = _estado == 'sin_rfid';
-    final color = denegado ? C.rose500 : C.emerald500;
+    final configurar = _estado == 'configurar';
+    final color = denegado ? C.rose500 : (configurar ? C.sky : C.emerald500);
     final titulo = autorizado
         ? 'Acceso concedido'
         : denegado
             ? 'Acceso denegado'
-            : sinRfid
-                ? 'Lector no disponible'
-                : 'Esperando autorización';
+            : configurar
+                ? 'Selecciona una estación'
+                : sinRfid
+                    ? 'Lector no disponible'
+                    : 'Esperando autorización';
 
     return Scaffold(
       body: Stack(alignment: Alignment.center, children: [
@@ -122,16 +81,21 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 _barraSuperior(),
+                _selectorEstacion(),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(32, 48, 32, 40),
+                  padding: const EdgeInsets.fromLTRB(32, 48, 32, 48),
                   child: Column(children: [
-                    _iconoEstado(autorizado, denegado, sinRfid),
+                    _iconoEstado(autorizado, denegado, sinRfid, configurar),
                     const SizedBox(height: 32),
                     Text(titulo,
                         textAlign: TextAlign.center,
                         style: ts(24,
                             weight: FontWeight.w800,
-                            color: denegado ? C.rose : (autorizado ? C.emerald : Colors.white))),
+                            color: denegado
+                                ? C.rose
+                                : autorizado
+                                    ? C.emerald
+                                    : (configurar ? const Color(0xFF7DD3FC) : Colors.white))),
                     const SizedBox(height: 8),
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 320),
@@ -143,8 +107,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ? const Color(0xE6FDA4AF)
                                   : (autorizado ? const Color(0xE66EE7B7) : C.slate400))),
                     ),
-                    const SizedBox(height: 24),
-                    _formPassword(),
+                    if (_mostrarPassword) ...[const SizedBox(height: 24), _formPassword()],
                   ]),
                 ),
                 Container(
@@ -157,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     const Icon(Icons.shield_outlined, size: 14, color: C.emerald500),
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text('Autenticación por tarjeta RFID',
+                      child: Text('Autenticación exclusiva por tarjeta RFID',
                           style: ts(12, color: C.slate500, weight: FontWeight.w500)),
                     ),
                   ]),
@@ -171,12 +134,18 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _barraSuperior() => Container(
-        padding: const EdgeInsets.fromLTRB(24, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(24, 14, 24, 14),
         decoration: const BoxDecoration(color: C.panel, border: Border(bottom: BorderSide(color: C.border))),
         child: Row(children: [
           const Icon(Icons.lock_outline, size: 14, color: C.slate500),
           const SizedBox(width: 8),
-          Expanded(child: Text('Terminal bloqueada', style: ts(12, color: C.slate400, weight: FontWeight.w600))),
+          // shortcut: mantener presionado abre usuario/contraseña de respaldo (la web no lo muestra); quitar si no se necesita.
+          Expanded(
+            child: GestureDetector(
+              onLongPress: () => setState(() => _mostrarPassword = !_mostrarPassword),
+              child: Text('Terminal bloqueada', style: ts(12, color: C.slate400, weight: FontWeight.w600)),
+            ),
+          ),
           Flexible(
             child: ValueListenableBuilder<bool>(
               valueListenable: _vm.conectado,
@@ -187,15 +156,61 @@ class _LoginScreenState extends State<LoginScreen> {
               },
             ),
           ),
-          const SizedBox(width: 4),
-          ActionIcon(Icons.badge_outlined, tooltip: 'Simular tarjeta RFID', onPressed: _simularTarjeta),
-          ActionIcon(Icons.settings_outlined, tooltip: 'Configurar estación', onPressed: _configurarEstacion),
         ]),
       );
 
-  Widget _iconoEstado(bool autorizado, bool denegado, bool sinRfid) {
-    final esperando = !autorizado && !denegado;
-    final ring = denegado ? C.rose500.withValues(alpha: .2) : C.emerald500.withValues(alpha: esperando ? .1 : .2);
+  /// Selector de estación con "Recargar", como en el login web.
+  Widget _selectorEstacion() {
+    final hash = Session.i.estacionHash;
+    final valor = _vm.estaciones.any((e) => e['estacion_hash'] == hash) ? hash : null;
+    final bloqueado = _vm.cargandoEstaciones || _estado == 'autorizado' || _vm.estaciones.isEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('ESTACIÓN', style: ts(11, color: C.slate400, weight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String>(
+          initialValue: valor,
+          key: ValueKey(valor),
+          isExpanded: true,
+          icon: _vm.cargandoEstaciones
+              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.keyboard_arrow_down, size: 18, color: C.slate500),
+          hint: Text(_vm.cargandoEstaciones ? 'Cargando estaciones...' : 'Selecciona una estación',
+              style: ts(14, color: C.slate500)),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.desktop_windows_outlined, size: 18, color: C.slate500),
+            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          ),
+          items: [
+            for (final e in _vm.estaciones)
+              DropdownMenuItem(
+                value: '${e['estacion_hash']}',
+                child: Text('${e['nombre']}', style: ts(14, weight: FontWeight.w500)),
+              ),
+          ],
+          onChanged: bloqueado ? null : (h) => h == null ? null : _vm.configurarEstacion(h),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: _vm.cargandoEstaciones ? null : _vm.cargarEstaciones,
+            icon: const Icon(Icons.refresh, size: 14),
+            label: Text('Recargar', style: ts(11, weight: FontWeight.w600)),
+            style: TextButton.styleFrom(foregroundColor: C.slate500),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _iconoEstado(bool autorizado, bool denegado, bool sinRfid, bool configurar) {
+    final esperando = !autorizado && !denegado && !configurar;
+    final ring = denegado
+        ? C.rose500.withValues(alpha: .2)
+        : configurar
+            ? C.sky.withValues(alpha: .1)
+            : C.emerald500.withValues(alpha: esperando ? .1 : .2);
     return SizedBox(
       width: 128,
       height: 128,
@@ -218,7 +233,9 @@ class _LoginScreenState extends State<LoginScreen> {
                     ? C.emerald
                     : denegado
                         ? C.rose
-                        : (sinRfid ? C.slate700 : C.emerald500.withValues(alpha: .4)),
+                        : configurar
+                            ? C.sky.withValues(alpha: .4)
+                            : (sinRfid ? C.slate700 : C.emerald500.withValues(alpha: .4)),
               ),
               boxShadow: [
                 BoxShadow(
@@ -227,9 +244,19 @@ class _LoginScreenState extends State<LoginScreen> {
               ],
             ),
             child: Icon(
-              autorizado ? Icons.check : (denegado ? Icons.close : Icons.badge_outlined),
+              autorizado
+                  ? Icons.check
+                  : denegado
+                      ? Icons.close
+                      : (configurar ? Icons.desktop_windows_outlined : Icons.badge_outlined),
               size: 36,
-              color: autorizado ? C.bg : (denegado ? Colors.white : (sinRfid ? C.slate500 : C.emerald)),
+              color: autorizado
+                  ? C.bg
+                  : denegado
+                      ? Colors.white
+                      : configurar
+                          ? C.sky
+                          : (sinRfid ? C.slate500 : C.emerald),
             ),
           ),
         ),
@@ -239,13 +266,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Acceso alterno con usuario y contraseña (la API lo permite; útil en Windows o sin lector).
   Widget _formPassword() {
-    if (!_mostrarPassword) {
-      return TextButton.icon(
-        onPressed: () => setState(() => _mostrarPassword = true),
-        icon: const Icon(Icons.key_outlined, size: 16),
-        label: const Text('Entrar con usuario y contraseña'),
-      );
-    }
     return Column(children: [
       const Divider(height: 24),
       TextField(

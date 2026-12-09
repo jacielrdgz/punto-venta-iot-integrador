@@ -29,7 +29,9 @@ Widget fotoOAvatar(Map p, {double size = 40}) {
   if (url == null) return LetterAvatar(_txt(p['nombre']));
   return ClipRRect(
     borderRadius: BorderRadius.circular(10),
+    // El servidor no manda CORS en /productos: en Chrome se pinta como <img> HTML.
     child: Image.network(url, width: size, height: size, fit: BoxFit.cover,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
         errorBuilder: (_, _, _) => LetterAvatar(_txt(p['nombre']))),
   );
 }
@@ -254,11 +256,15 @@ class _ProductosScreenState extends State<ProductosScreen> {
             else
               const IconBox(Icons.image_outlined, size: 56),
             const SizedBox(width: 12),
-            TextButton.icon(
-              icon: const Icon(Icons.photo_library_outlined, size: 18),
-              label: const Text('Elegir foto'),
-              onPressed: () async {
-                final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+            for (final (origen, icono, texto) in const [
+              (ImageSource.gallery, Icons.image_outlined, 'Archivo'),
+              (ImageSource.camera, Icons.photo_camera_outlined, 'Cámara'),
+            ])
+              TextButton.icon(
+                icon: Icon(icono, size: 18),
+                label: Text(texto),
+                onPressed: () async {
+                  final f = await ImagePicker().pickImage(source: origen, maxWidth: 1000, imageQuality: 85);
                 if (f == null) return;
                 final bytes = await f.readAsBytes();
                 if (!mounted) return;
@@ -300,7 +306,7 @@ class _ProductosScreenState extends State<ProductosScreen> {
           Field('IVA incluido en el precio',
               child: Segmented<int>(
                 value: iva,
-                options: const [(0, '0%', null), (8, '8%', null), (16, '16%', null)],
+                options: const [(16, '16 %', null), (8, '8 % (frontera)', null), (0, '0 % / exento', null)],
                 onChanged: (v) => setState(() => iva = v),
               )),
           Field('Stock mínimo',
@@ -518,7 +524,7 @@ class CategoriasScreen extends StatelessWidget {
           ),
           DataCard(
             rows: vm.data!,
-            emptyIcon: Icons.category_outlined,
+            emptyIcon: Icons.sell_outlined,
             emptyText: 'No hay categorías registradas',
             actions: (c) => _acciones(() => _editar(context, vm, c), () => _eliminar(context, vm, c)),
             cols: [
@@ -535,7 +541,7 @@ class CategoriasScreen extends StatelessWidget {
     await showDialog<bool>(
       context: context,
       builder: (_) => _FormDialog(
-        icon: Icons.category_outlined,
+        icon: Icons.sell_outlined,
         titulo: c == null ? 'Nueva categoría' : 'Editar categoría',
         subtitulo: 'Nombre y color de la etiqueta',
         vm: vm,
@@ -598,7 +604,7 @@ class EstacionesScreen extends StatelessWidget {
           ),
           DataCard(
             rows: vm.data!,
-            emptyIcon: Icons.router_outlined,
+            emptyIcon: Icons.wifi,
             emptyText: 'No hay estaciones registradas',
             actions: (e) => _acciones(() => _editar(context, vm, e), () => _eliminar(context, vm, e)),
             cols: [
@@ -625,7 +631,7 @@ class EstacionesScreen extends StatelessWidget {
     await showDialog<bool>(
       context: context,
       builder: (_) => _FormDialog(
-        icon: Icons.router_outlined,
+        icon: Icons.wifi,
         titulo: e == null ? 'Nueva estación' : 'Editar estación',
         subtitulo: e == null ? 'El hash se genera al guardar' : 'Nombre, estado y hash',
         vm: vm,

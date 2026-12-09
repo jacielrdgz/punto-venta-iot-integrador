@@ -9,7 +9,6 @@ import '../viewmodels/sincronizacion_view_model.dart';
 import 'widgets.dart';
 import 'catalogos.dart';
 import 'dashboard.dart';
-import 'dispositivo.dart';
 import 'movimientos.dart';
 import 'punto_venta.dart';
 import 'reportes.dart';
@@ -25,92 +24,20 @@ class MenuItem {
   const MenuItem(this.path, this.label, this.icon, this.permiso, this.builder);
 }
 
+// Mismo orden, nombres, íconos y permisos que el menú de la web (frontend/src/layouts/menu.js).
 final menu = <MenuItem>[
-  MenuItem(
-    '/',
-    'Dashboard',
-    Icons.home_outlined,
-    null,
-    () => const DashboardScreen(),
-  ),
-  MenuItem(
-    '/puntoVenta',
-    'Punto de Venta',
-    Icons.attach_money,
-    'VENTAS',
-    () => const PuntoVentaScreen(),
-  ),
-  MenuItem(
-    '/turnos',
-    'Turnos',
-    Icons.schedule,
-    'VENTAS',
-    () => const TurnosScreen(),
-  ),
-  MenuItem(
-    '/productos',
-    'Productos',
-    Icons.inventory_2_outlined,
-    'PRODUCTOS',
-    () => const ProductosScreen(),
-  ),
-  MenuItem(
-    '/categorias',
-    'Categorías',
-    Icons.category_outlined,
-    'PRODUCTOS',
-    () => const CategoriasScreen(),
-  ),
-  MenuItem(
-    '/movimientos',
-    'Movimientos',
-    Icons.send_outlined,
-    'MOVIMIENTOS',
-    () => const MovimientosScreen(),
-  ),
-  MenuItem(
-    '/ventas',
-    'Ventas',
-    Icons.shopping_cart_outlined,
-    'VENTAS',
-    () => const VentasScreen(),
-  ),
-  MenuItem(
-    '/reportes',
-    'Reportes',
-    Icons.bar_chart,
-    'REPORTES',
-    () => const ReportesScreen(),
-  ),
-  MenuItem(
-    '/almacenes',
-    'Almacenes',
-    Icons.inbox_outlined,
-    'ALMACENES',
-    () => const AlmacenesScreen(),
-  ),
-  MenuItem(
-    '/conceptos',
-    'Conceptos',
-    Icons.menu_book_outlined,
-    'CONCEPTOS',
-    () => const ConceptosScreen(),
-  ),
-  MenuItem(
-    '/usuarios',
-    'Usuarios',
-    Icons.people_outline,
-    'USUARIOS',
-    () => const UsuariosScreen(),
-  ),
-  MenuItem(
-    '/estaciones',
-    'Estaciones',
-    Icons.router_outlined,
-    'ESTACIONES',
-    () => const EstacionesScreen(),
-  ),
-  MenuItem('/dispositivo', 'Dispositivo', Icons.sensors, null, () => const DispositivoScreen()),
+  MenuItem('/', 'Dashboard', Icons.home_outlined, null, () => const DashboardScreen()), // pi-home
+  MenuItem('/puntoVenta', 'Punto de Venta', Icons.attach_money, 'VENTAS', () => const PuntoVentaScreen()), // pi-dollar
+  MenuItem('/turnos', 'Turnos', Icons.schedule, 'VENTAS', () => const TurnosScreen()), // pi-clock
+  MenuItem('/productos', 'Productos', Icons.inventory_2_outlined, 'PRODUCTOS', () => const ProductosScreen()), // pi-box
+  MenuItem('/categorias', 'Categorías', Icons.sell_outlined, 'PRODUCTOS', () => const CategoriasScreen()), // pi-tags
+  MenuItem('/movimientos', 'Movimientos', Icons.send_outlined, 'MOVIMIENTOS', () => const MovimientosScreen()), // pi-send
+  MenuItem('/ventas', 'Ventas', Icons.shopping_cart_outlined, 'VENTAS', () => const VentasScreen()), // pi-shopping-cart
+  MenuItem('/reportes', 'Reportes', Icons.bar_chart, 'REPORTES', () => const ReportesScreen()), // pi-chart-bar
+  MenuItem('/almacenes', 'Almacenes', Icons.inbox_outlined, 'ALMACENES', () => const AlmacenesScreen()), // pi-inbox
+  MenuItem('/conceptos', 'Conceptos', Icons.menu_book_outlined, 'CONCEPTOS', () => const ConceptosScreen()), // pi-book
+  MenuItem('/estaciones', 'Estaciones', Icons.wifi, 'ESTACIONES', () => const EstacionesScreen()), // pi-wifi
+  MenuItem('/usuarios', 'Usuarios', Icons.people_outline, 'USUARIOS', () => const UsuariosScreen()), // pi-users
 ];
 
 /// Layout principal (igual a PrincipalLayout.vue): sidebar colapsable + header.

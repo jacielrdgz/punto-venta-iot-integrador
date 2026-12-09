@@ -1,14 +1,14 @@
 # Punto de Venta – App Flutter
 
 App móvil (Android) del sistema de punto de venta con acceso por tarjeta RFID.
-Usa la misma API que la app web (Laravel) y se integra con un ESP32 vía backend + Pusher y ThingsBoard Cloud.
+Usa la misma API que la app web (Laravel) y se integra con un ESP32 vía backend + Pusher. El ESP32 se controla desde el dashboard de ThingsBoard Cloud.
 
 ## Arquitectura integrada
 
 ```
 Tarjeta RFID ─► ESP32 (RC522) ──POST /login_uid──► Backend Laravel ──Pusher rfid.scanned──► App (inicia sesión)
 HC-SR04 ─────► ESP32 ──POST /presencia/actualizar─► Backend ──Pusher sensor.presencia──► App (cierra en 15 min)
-ESP32 ◄──MQTT (telemetría / RPC)──► ThingsBoard Cloud ◄──REST──► App (pantalla Dispositivo: buzzer, LED)
+ESP32 ◄──MQTT (telemetría / RPC)──► ThingsBoard Cloud (dashboard: buzzer, LED)
 App ◄──REST (JWT en header Token)──► Backend ──► MySQL
 App ◄──► SQLite local (usuarios creados sin internet + histórico)
 ```
@@ -30,7 +30,7 @@ lib/
 
 - **View** (`views/*.dart`): `VmView<XViewModel>` crea el ViewModel con Provider, muestra carga/error y redibuja con `notifyListeners()`.
 - **ViewModel** (`viewmodels/*.dart`): filtros, carrito, validaciones, cálculos; no conoce widgets.
-- **Model / Repository** (`data/`, `models/`): acceso a la API, SQLite y ThingsBoard.
+- **Model / Repository** (`data/`, `models/`): acceso a la API y SQLite.
 
 Todas las peticiones son asíncronas (`Future`/`async`), la UI nunca se bloquea.
 
@@ -73,8 +73,6 @@ Para web (pruebas): `flutter run -d chrome --web-port 5000`.
 ## Configuración
 
 - **Estación**: `estacionHashDefault` en `lib/data/api.dart` (se puede cambiar en el engrane del login).
-- **ThingsBoard**: en la app, menú **Dispositivo** → correo y contraseña de thingsboard.cloud y el *Device ID*
-  (ThingsBoard → Entidades → Dispositivos → tu ESP32 → *Copiar ID del dispositivo*). Solo se guarda el token de sesión.
 - **ESP32**: ver `../ESP32/README.md`.
 
 ## Sesión
