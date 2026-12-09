@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../viewmodels/dashboard_view_model.dart';
 import 'widgets.dart';
@@ -131,8 +132,16 @@ class DashboardScreen extends StatelessWidget {
                 ],
               ),
             ),
+            // Alerta de stock mínimo, igual que la web (solo si hay productos).
+            if ((d['stock_bajo'] as List? ?? []).isNotEmpty) _alertaStockBajo(context, r, d['stock_bajo'] as List),
             ResponsiveGrid(children: [
-              StatTile('Ventas totales', money(r['total_vendido']), '$cantidad operaciones', Icons.account_balance_wallet_outlined),
+              StatTile(
+                  'Ventas totales',
+                  money(r['total_vendido']),
+                  r.containsKey('utilidad_total')
+                      ? '$cantidad operaciones · Utilidad ${money(r['utilidad_total'])}'
+                      : '$cantidad operaciones',
+                  Icons.account_balance_wallet_outlined),
               StatTile('Ventas hoy', money(r['ventas_hoy_total']), '${r['ventas_hoy_cantidad']} ventas hoy',
                   Icons.calendar_today_outlined,
                   color: C.sky, valueColor: C.emerald),
@@ -140,26 +149,7 @@ class DashboardScreen extends StatelessWidget {
                   Icons.shopping_bag_outlined,
                   color: C.violet),
               StatTile('Ticket promedio', money(ticket), 'Por venta', Icons.show_chart, color: C.amber),
-              // Campos del servidor nuevo: utilidad (precio - costo) y productos bajo su stock mínimo.
-              if (r.containsKey('utilidad_total'))
-                StatTile('Utilidad', money(r['utilidad_total']), 'Hoy: ${money(r['utilidad_hoy'])}', Icons.trending_up,
-                    valueColor: C.emerald),
-              if (r.containsKey('productos_stock_bajo'))
-                StatTile('Stock bajo', '${int0(r['productos_stock_bajo'])}', 'Productos en o bajo su mínimo',
-                    Icons.warning_amber_rounded,
-                    color: C.rose),
             ]),
-            if ((d['stock_bajo'] as List? ?? []).isNotEmpty)
-              DataCard(
-                rows: d['stock_bajo'] as List,
-                paginate: false,
-                header: Text('Productos por reabastecer', style: ts(14, color: Colors.white, weight: FontWeight.w700)),
-                cols: [
-                  Col('Producto', (p) => Text('${p['nombre']}', style: ts(14, weight: FontWeight.w500)), flex: 3),
-                  Col('Stock', (p) => Pill('${int0(p['stock'])} uds.', color: C.rose)),
-                  Col('Mínimo', (p) => Text('${int0(p['stock_minimo'])}', style: ts(14, color: C.slate400))),
-                ],
-              ),
             if (wide)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 8, child: grafica),
@@ -173,6 +163,55 @@ class DashboardScreen extends StatelessWidget {
             _tablaRecientes(vm),
           ]);
         },
+      );
+
+  Widget _alertaStockBajo(BuildContext context, Map r, List productos) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        decoration: BoxDecoration(
+          color: C.amber.withValues(alpha: .05),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: C.amber.withValues(alpha: .3)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.warning_amber_rounded, size: 18, color: C.amber),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text('${int0(r['productos_stock_bajo'])} producto(s) en o por debajo del stock mínimo',
+                      style: ts(14, color: const Color(0xFFFCD34D), weight: FontWeight.w700)),
+                ),
+              ]),
+              TextButton(
+                onPressed: () => context.go('/reportes'),
+                child: Text('Ver reporte completo →', style: ts(12, color: const Color(0xFFFCD34D), weight: FontWeight.w600)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final p in productos)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: int0(p['stock']) <= 0 ? C.rose500.withValues(alpha: .1) : C.card,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: int0(p['stock']) <= 0 ? C.rose500.withValues(alpha: .3) : C.amber.withValues(alpha: .2)),
+                ),
+                child: Text.rich(TextSpan(style: ts(12, color: C.slate200, weight: FontWeight.w500), children: [
+                  TextSpan(text: '${p['nombre']}: '),
+                  TextSpan(text: '${int0(p['stock'])}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: ' / mín. ${int0(p['stock_minimo'])}', style: const TextStyle(color: C.slate500)),
+                ])),
+              ),
+          ]),
+        ]),
       );
 
   Widget _tablaRecientes(DashboardViewModel vm) {
