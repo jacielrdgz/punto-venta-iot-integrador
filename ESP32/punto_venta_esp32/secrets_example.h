@@ -8,7 +8,9 @@
 // Backend del punto de venta: los usuarios autorizados se validan contra su base de datos
 #define API_URL         "https://punto-venta-esp32.duckdns.org/backend/api"
 #define LOGIN_UID_TOKEN "PEGA_AQUI_EL_LOGIN_UID_TOKEN"   // mismo valor que LOGIN_UID_TOKEN del .env del backend
-#define ESTACION_HASH   "est_7f9c2a4b8e1d6035a9c4e2b71f8d3062"
+// Hash de la estación ACTIVA de este ESP32: menú Estaciones -> "Hash para el ESP32".
+// En el login de la web/app se elige esa misma estación.
+#define ESTACION_HASH   "PEGA_AQUI_EL_HASH_DE_LA_ESTACION"
 
 // ThingsBoard Cloud (access token del dispositivo)
 #define TB_HOST  "thingsboard.cloud"
