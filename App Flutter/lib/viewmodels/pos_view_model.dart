@@ -19,7 +19,11 @@ class PosViewModel extends AsyncViewModel<PosData> {
   final Map<int, int> carrito = {}; // producto_id -> cantidad (en orden de alta)
   String filtro = 'todos'; // todos | disponibles | bajo
   String busqueda = '';
-  double? pagoCon;
+  double? pagoCon; // efectivo recibido
+  String metodo = 'EFECTIVO'; // EFECTIVO | TARJETA | TRANSFERENCIA | MIXTO (tarjeta + efectivo)
+  double descuento = 0; // descuento general de la venta (el servidor lo prorratea por línea)
+  double montoTarjeta = 0; // solo en MIXTO
+  String referencia = ''; // autorización de tarjeta o folio de transferencia
 
   @override
   Future<PosData> fetch() async {
@@ -46,9 +50,50 @@ class PosViewModel extends AsyncViewModel<PosData> {
 
   bool get operable => data!.turno != null && data!.almacen != null;
   Map<String, dynamic>? producto(int id) => data!.productos.where((p) => int0(p['producto_id']) == id).firstOrNull;
-  double get total => carrito.entries.fold(0, (s, e) => s + num0(producto(e.key)?['precio']) * e.value);
+  double get subtotal => carrito.entries.fold(0, (s, e) => s + num0(producto(e.key)?['precio']) * e.value);
+  double get total => _r2(subtotal - descuento.clamp(0, subtotal));
   int get articulos => carrito.values.fold(0, (s, c) => s + c);
-  bool get puedeCobrar => operable && carrito.isNotEmpty && (pagoCon ?? -1) >= total;
+  bool get usaEfectivo => metodo == 'EFECTIVO' || metodo == 'MIXTO';
+
+  /// Efectivo que debe cubrir el cliente (total menos lo pagado con tarjeta en MIXTO).
+  double get efectivoRequerido => switch (metodo) {
+        'EFECTIVO' => total,
+        'MIXTO' => _r2(total - montoTarjeta),
+        _ => 0,
+      };
+
+  /// Error de cobro (mismas reglas que el servidor) o null si se puede cobrar.
+  String? get errorCobro {
+    if (!operable || carrito.isEmpty) return 'Agrega productos a la orden';
+    if (descuento > subtotal) return 'El descuento es mayor que el total de la venta';
+    if (metodo == 'MIXTO' && (montoTarjeta <= 0 || montoTarjeta > total)) {
+      return 'El monto con tarjeta debe ser mayor a 0 y no superar el total';
+    }
+    if (usaEfectivo && (pagoCon ?? -1) < efectivoRequerido) return 'El pago es menor al total de la venta';
+    return null;
+  }
+
+  bool get puedeCobrar => errorCobro == null;
+
+  /// Pagos en el formato de `ventas/post`: [{metodo, monto, referencia?}].
+  List<Map<String, dynamic>> get pagos {
+    final ref = referencia.trim().isEmpty ? null : referencia.trim();
+    return switch (metodo) {
+      'TARJETA' || 'TRANSFERENCIA' => [
+          {'metodo': metodo, 'monto': total, 'referencia': ref}
+        ],
+      'MIXTO' => [
+          {'metodo': 'TARJETA', 'monto': montoTarjeta, 'referencia': ref},
+          {'metodo': 'EFECTIVO', 'monto': pagoCon ?? 0},
+        ],
+      _ => [
+          {'metodo': 'EFECTIVO', 'monto': pagoCon ?? 0}
+        ],
+    };
+  }
+
+  static double _r2(double v) => (v * 100).roundToDouble() / 100;
+  static double _num(String t) => double.tryParse(t.replaceAll(',', '')) ?? 0;
 
   List<Map<String, dynamic>> get filtrados {
     final q = busqueda.trim().toLowerCase();
@@ -77,6 +122,23 @@ class PosViewModel extends AsyncViewModel<PosData> {
     notifyListeners();
   }
 
+  void setMetodo(String m) {
+    metodo = m;
+    notifyListeners();
+  }
+
+  void setDescuento(String texto) {
+    descuento = _num(texto);
+    notifyListeners();
+  }
+
+  void setTarjeta(String texto) {
+    montoTarjeta = _num(texto);
+    notifyListeners();
+  }
+
+  void setReferencia(String texto) => referencia = texto;
+
   /// Suma o resta unidades respetando turno, almacén y stock. Devuelve un error o null.
   String? agregar(Map<String, dynamic> p, [int delta = 1]) {
     final almacen = data!.almacen;
@@ -103,13 +165,18 @@ class PosViewModel extends AsyncViewModel<PosData> {
   void limpiar() {
     carrito.clear();
     pagoCon = null;
+    metodo = 'EFECTIVO';
+    descuento = 0;
+    montoTarjeta = 0;
+    referencia = '';
     notifyListeners();
   }
 
   /// Registra la venta, vacía el carrito y recarga el stock. Devuelve el ticket.
   Future<Map> cobrar() async {
     final venta = await ventas.registrar(
-        [for (final e in carrito.entries) {'producto_id': e.key, 'cantidad': e.value}], pagoCon!);
+        [for (final e in carrito.entries) {'producto_id': e.key, 'cantidad': e.value}], pagos,
+        descuentoGlobal: _r2(descuento));
     limpiar();
     load();
     return venta;

@@ -21,8 +21,38 @@ final _productos = [
       'codigo_barras': i == 3 ? null : '750105530007$i',
       'precio': '${i * 17}.50',
       'stock': i * 3,
+      'stock_minimo': 5,
+      'categoria_id': i.isEven ? 1 : null,
+      'categoria': i.isEven ? 'Bebidas' : null,
+      'categoria_color': i.isEven ? '#38BDF8' : null,
     }
 ];
+final _categorias = [
+  {'categoria_id': 1, 'nombre': 'Bebidas', 'color': '#38BDF8', 'productos': 3},
+  {'categoria_id': 2, 'nombre': 'Botanas y dulces de temporada', 'color': null, 'productos': 0},
+];
+final _estaciones = [
+  {'estacion_id': 1, 'nombre': 'Caja principal', 'estacion_hash': 'est_7f9c2a4b8e1d6035a9c4e2b71f8d3062', 'activo': 1},
+  {'estacion_id': 2, 'nombre': 'Bodega', 'estacion_hash': 'a' * 64, 'activo': 0},
+];
+final _caja = [
+  {'movimiento_caja_id': 1, 'tipo': 'SALIDA', 'monto': '200.00', 'concepto': 'Retiro a bóveda', 'fecha': '2026-12-07 12:00:00'},
+  {'movimiento_caja_id': 2, 'tipo': 'ENTRADA', 'monto': '100.00', 'concepto': 'Cambio', 'fecha': '2026-12-07 09:00:00'},
+];
+final _reporte = {
+  'titulo': 'Ventas por día',
+  'columnas': [
+    {'field': 'fecha', 'header': 'Fecha', 'tipo': 'fecha'},
+    {'field': 'ventas', 'header': 'Ventas', 'tipo': 'numero'},
+    {'field': 'total', 'header': 'Total', 'tipo': 'moneda'},
+    {'field': 'margen', 'header': 'Margen', 'tipo': 'porcentaje'},
+  ],
+  'filas': [
+    {'fecha': '2026-12-07', 'ventas': 9, 'total': 1234.5, 'margen': 31.2},
+    {'fecha': '2026-12-08', 'ventas': 3, 'total': -20, 'margen': 0},
+  ],
+  'totales': {'ventas': 12, 'total': 1214.5},
+};
 final _almacenes = [
   {'almacen_id': 1, 'nombre': 'Almacén General de Mercancía', 'ubicacion': 'Planta baja, pasillo B', 'es_venta': 1},
   {'almacen_id': 2, 'nombre': 'Bodega', 'ubicacion': null, 'es_venta': 0},
@@ -46,6 +76,14 @@ final _turno = {
   'ventas_totales': '1234.50',
   'cantidad_ventas': 9,
   'monto_esperado': '1734.50',
+  'efectivo_ventas': '1000.00',
+  'tarjeta_ventas': '200.00',
+  'transferencia_ventas': '34.50',
+  'entradas_efectivo': '100.00',
+  'salidas_efectivo': '200.00',
+  'cantidad_canceladas': 1,
+  'descuentos': '10.00',
+  'utilidad': '400.00',
   'nombre_usuario': 'devd',
   'almacen': 'Almacén General de Mercancía',
 };
@@ -69,6 +107,13 @@ final _ventas = [
       'pago_con': '500.00',
       'cambio': '255.00',
       'nombre_usuario': 'devd',
+      'cajero': 'devd',
+      'estado': i == 2 ? 'CANCELADA' : 'COMPLETADA',
+      'descuento': i == 3 ? '10.00' : '0.00',
+      'pagos': [
+        {'metodo': 'EFECTIVO', 'monto': '200.00'},
+        if (i == 3) {'metodo': 'TARJETA', 'monto': '45.00', 'referencia': '123456'},
+      ],
       'articulos': 3,
       'detalles': [
         {'nombre_producto': 'Coca-Cola Sin Azúcar 600ml', 'cantidad': 2, 'precio_unitario': '17.50', 'subtotal': '35.00'},
@@ -113,7 +158,13 @@ final _dashboard = {
     'total_cortes': 3,
     'total_vendido_cortes': '9000.00',
     'stock_total_almacenes': 1520,
+    'utilidad_total': '15000.00',
+    'utilidad_hoy': '400.00',
+    'productos_stock_bajo': 2,
   },
+  'stock_bajo': [
+    {'producto_id': 1, 'nombre': 'Sabritas', 'stock': 3, 'stock_minimo': 5},
+  ],
   'turno_activo': _turno,
   'anio_actual': 2026,
   'anios_disponibles': [2026, 2025],
@@ -144,6 +195,10 @@ Object? _dataset(String path) => switch (path) {
       'turno_caja/historial' => _historial,
       'ventas/get' => _ventas,
       'usuario/get' => _usuarios,
+      'categoria/get' => _categorias,
+      'estacion/listar' => _estaciones,
+      'turno_caja/movimientos' => _caja,
+      _ when path.startsWith('reportes/') => _reporte,
       _ => null,
     };
 
@@ -162,7 +217,10 @@ void main() {
       'token': 'test',
       'nombre_usuario': 'devd',
       'uid': '4030861C',
-      'permisos': ['USUARIOS', 'PRODUCTOS', 'VENTAS', 'ALMACENES', 'CONCEPTOS', 'MOVIMIENTOS'],
+      'permisos': [
+        'USUARIOS', 'PRODUCTOS', 'VENTAS', 'ALMACENES', 'CONCEPTOS', 'MOVIMIENTOS', //
+        'CANCELACIONES', 'REPORTES', 'ESTACIONES',
+      ],
     };
   });
 

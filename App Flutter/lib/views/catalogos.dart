@@ -1,11 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../data/api.dart';
 import '../viewmodels/catalogos_view_model.dart';
 import 'widgets.dart';
 
 String _txt(dynamic v) => '${v ?? ''}'.trim();
 String? _nullIfEmpty(String v) => v.trim().isEmpty ? null : v.trim();
+
+/// URL pública de la foto de un producto (misma regla que fotoProducto.js de la web).
+String? fotoProductoUrl(dynamic foto) {
+  final f = _txt(foto);
+  if (f.isEmpty) return null;
+  if (f.startsWith('http')) return f;
+  return '$fotosProductosUrl/${f.split('#').first.replaceFirst(RegExp(r'^/?(storage/productos|productos|pp)/'), '')}';
+}
+
+/// Color '#RRGGBB' de una categoría (o gris si no tiene).
+Color colorHex(dynamic hex) {
+  final v = int.tryParse(_txt(hex).replaceFirst('#', ''), radix: 16);
+  return v == null ? C.slate400 : Color(0xFF000000 | v);
+}
+
+/// Foto del producto o, si no tiene, avatar con su inicial.
+Widget fotoOAvatar(Map p, {double size = 40}) {
+  final url = fotoProductoUrl(p['foto']);
+  if (url == null) return LetterAvatar(_txt(p['nombre']));
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: Image.network(url, width: size, height: size, fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => LetterAvatar(_txt(p['nombre']))),
+  );
+}
 
 Future<void> _eliminar(BuildContext context, CatalogoViewModel vm, Map r) async {
   if (!await confirm(context, '¿Eliminar "${r['nombre']}"?') || !context.mounted) return;
@@ -31,7 +58,9 @@ class _FormDialog extends StatefulWidget {
   final Map<String, dynamic> Function() body;
   final String? Function() validar;
   final Widget Function(StateSetter setState) campos;
+  final Future<void> Function(Map<String, dynamic> body)? guardar; // por defecto vm.guardar
   const _FormDialog({
+    this.guardar,
     required this.icon,
     required this.titulo,
     required this.subtitulo,
@@ -51,7 +80,7 @@ class _FormDialogState extends State<_FormDialog> {
     final error = widget.validar();
     if (error != null) return toast(context, error, error: true);
     setState(() => _saving = true);
-    final ok = await run(context, () => widget.vm.guardar(widget.body()), ok: 'Guardado correctamente');
+    final ok = await run(context, () => (widget.guardar ?? widget.vm.guardar)(widget.body()), ok: 'Guardado correctamente');
     if (!mounted) return;
     ok ? Navigator.pop(context, true) : setState(() => _saving = false);
   }
@@ -105,12 +134,21 @@ class _ProductosScreenState extends State<ProductosScreen> {
                 options: [(null, 'Todos los almacenes'), for (final a in almacenes) (int0(a['almacen_id']), '${a['nombre']}')],
                 onChanged: (v) => vm.filtrar(almacen: () => v),
               ),
+              if (vm.data!.categorias.isNotEmpty)
+                FilterSelect<int?>(
+                  value: vm.categoriaId,
+                  options: [
+                    (null, 'Todas las categorías'),
+                    for (final c in vm.data!.categorias) (int0(c['categoria_id']), '${c['nombre']}'),
+                  ],
+                  onChanged: (v) => vm.filtrar(categoria: () => v),
+                ),
               FilterSelect<String>(
                 value: vm.filtroStock,
                 options: const [
                   ('', 'Cualquier stock'),
                   ('con_stock', 'Con existencias'),
-                  ('bajo', 'Stock bajo (1 - 5)'),
+                  ('bajo', 'Stock bajo (≤ mínimo)'),
                   ('sin_stock', 'Sin stock (0)'),
                 ],
                 onChanged: (v) => vm.filtrar(stock: v),
@@ -129,7 +167,19 @@ class _ProductosScreenState extends State<ProductosScreen> {
               emptyText: 'No hay productos que coincidan con el filtro',
               actions: (p) => _acciones(() => _editar(vm, p), () => _eliminar(context, vm, p)),
               cols: [
-                Col('Producto', _nombreConAvatar, flex: 3),
+                Col('Producto', (p) => Row(children: [
+                      fotoOAvatar(p),
+                      const SizedBox(width: 12),
+                      Flexible(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          Text(_txt(p['nombre']), style: ts(14, weight: FontWeight.w500)),
+                          if (_txt(p['categoria']).isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Pill(_txt(p['categoria']), color: colorHex(p['categoria_color'])),
+                          ],
+                        ]),
+                      ),
+                    ]), flex: 3),
                 Col('Código de Barras',
                     (p) => _txt(p['codigo_barras']).isEmpty ? const Muted('Sin código') : Tag(_txt(p['codigo_barras']))),
                 Col('Precio', (p) => Text(money(p['precio']), style: ts(14, color: C.emerald, weight: FontWeight.w700))),
@@ -137,7 +187,7 @@ class _ProductosScreenState extends State<ProductosScreen> {
                   final s = vm.stockDe(p);
                   final desglose = desglosePor[int0(p['producto_id'])] ?? [];
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Pill('$s uds.', color: s > 5 ? C.emerald : C.rose),
+                    Pill('$s uds.', color: ProductosViewModel.esBajo(p, s) ? C.rose : C.emerald),
                     if (vm.almacenId == null && desglose.isNotEmpty) ...[
                       const SizedBox(height: 6),
                       Wrap(spacing: 4, runSpacing: 4, children: [
@@ -167,13 +217,21 @@ class _ProductosScreenState extends State<ProductosScreen> {
     final nombre = TextEditingController(text: _txt(p?['nombre']));
     final codigo = TextEditingController(text: _txt(p?['codigo_barras']));
     final precio = TextEditingController(text: p == null ? '' : num0(p['precio']).toStringAsFixed(2));
+    final costo = TextEditingController(text: p == null ? '' : num0(p['costo']).toStringAsFixed(2));
+    final minimo = TextEditingController(text: p == null ? '' : '${int0(p['stock_minimo'])}');
+    var iva = p == null || p['iva_porcentaje'] == null ? 16 : int0(p['iva_porcentaje']);
+    int? categoriaId = p?['categoria_id'] == null ? null : int0(p!['categoria_id']);
+    Uint8List? foto;
+    String? fotoNombre;
+    final dinero = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))];
     await showDialog<bool>(
       context: context,
       builder: (_) => _FormDialog(
         icon: Icons.inventory_2_outlined,
         titulo: p == null ? 'Nuevo producto' : 'Editar producto',
-        subtitulo: 'Datos generales y precio',
+        subtitulo: 'Datos generales, precio, costo e inventario',
         vm: vm,
+        guardar: (body) => vm.guardarProducto(body, foto: foto, fotoNombre: fotoNombre),
         validar: () => nombre.text.trim().isEmpty
             ? 'El nombre es requerido'
             : (double.tryParse(precio.text) == null ? 'Captura un precio válido' : null),
@@ -182,8 +240,38 @@ class _ProductosScreenState extends State<ProductosScreen> {
           'nombre': nombre.text.trim(),
           'codigo_barras': _nullIfEmpty(codigo.text),
           'precio': double.parse(precio.text),
+          'costo': double.tryParse(costo.text) ?? 0,
+          'iva_porcentaje': iva,
+          'stock_minimo': int.tryParse(minimo.text) ?? 0,
+          'categoria_id': categoriaId,
         },
-        campos: (_) => Column(mainAxisSize: MainAxisSize.min, children: [
+        campos: (setState) => Column(mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            if (foto != null)
+              ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(foto!, width: 56, height: 56, fit: BoxFit.cover))
+            else if (p != null)
+              fotoOAvatar(p, size: 56)
+            else
+              const IconBox(Icons.image_outlined, size: 56),
+            const SizedBox(width: 12),
+            TextButton.icon(
+              icon: const Icon(Icons.photo_library_outlined, size: 18),
+              label: const Text('Elegir foto'),
+              onPressed: () async {
+                final f = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1000, imageQuality: 85);
+                if (f == null) return;
+                final bytes = await f.readAsBytes();
+                if (!mounted) return;
+                // El servidor acepta hasta 2 MB (jpg, png, webp).
+                if (bytes.length > 2 * 1024 * 1024) return toast(context, 'La imagen supera 2 MB', error: true);
+                setState(() {
+                  foto = bytes;
+                  fotoNombre = f.name.contains('.') ? f.name : 'foto.jpg';
+                });
+              },
+            ),
+          ]),
+          const SizedBox(height: 12),
           Field('Nombre del producto',
               child: TextField(controller: nombre, autofocus: true, decoration: const InputDecoration(hintText: 'Ej. Coca-Cola 600ml'))),
           Field('Código de barras',
@@ -201,6 +289,43 @@ class _ProductosScreenState extends State<ProductosScreen> {
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 decoration: const InputDecoration(prefixText: '\$ ', hintText: '0.00'),
               )),
+          Field('Costo',
+              optional: true,
+              child: TextField(
+                controller: costo,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: dinero,
+                decoration: const InputDecoration(prefixText: '\$ ', hintText: '0.00'),
+              )),
+          Field('IVA incluido en el precio',
+              child: Segmented<int>(
+                value: iva,
+                options: const [(0, '0%', null), (8, '8%', null), (16, '16%', null)],
+                onChanged: (v) => setState(() => iva = v),
+              )),
+          Field('Stock mínimo',
+              optional: true,
+              child: TextField(
+                controller: minimo,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(hintText: 'Avisa cuando el stock llegue a este número'),
+              )),
+          if (vm.data!.categorias.isNotEmpty)
+            Field('Categoría',
+                optional: true,
+                child: DropdownButtonFormField<int?>(
+                  initialValue: categoriaId,
+                  isExpanded: true,
+                  dropdownColor: C.card,
+                  style: ts(14),
+                  items: [
+                    const DropdownMenuItem(value: null, child: Text('Sin categoría')),
+                    for (final c in vm.data!.categorias)
+                      DropdownMenuItem(value: int0(c['categoria_id']), child: Text('${c['nombre']}')),
+                  ],
+                  onChanged: (v) => setState(() => categoriaId = v),
+                )),
         ]),
       ),
     );
@@ -368,6 +493,172 @@ class ConceptosScreen extends StatelessWidget {
             title: 'Es traspaso entre almacenes',
             description: 'Genera movimiento en almacén origen y destino',
           ),
+        ]),
+      ),
+    );
+  }
+}
+
+// ================================================================ Categorías
+
+const _coloresCategoria = ['#10B981', '#38BDF8', '#A78BFA', '#FBBF24', '#FB7185', '#F97316', '#94A3B8'];
+
+class CategoriasScreen extends StatelessWidget {
+  const CategoriasScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => VmView<CategoriasViewModel>(
+        create: CategoriasViewModel.new,
+        builder: (context, vm) => PageBody(children: [
+          PageTitle(
+            'Categorías',
+            badge: '${vm.data!.length} registradas',
+            subtitle: 'Agrupa los productos del catálogo y el punto de venta',
+            actions: [PrimaryButton('Nueva categoría', icon: Icons.add, onPressed: () => _editar(context, vm, null))],
+          ),
+          DataCard(
+            rows: vm.data!,
+            emptyIcon: Icons.category_outlined,
+            emptyText: 'No hay categorías registradas',
+            actions: (c) => _acciones(() => _editar(context, vm, c), () => _eliminar(context, vm, c)),
+            cols: [
+              Col('Categoría', (c) => Pill(_txt(c['nombre']), color: colorHex(c['color'])), flex: 3),
+              Col('Productos', (c) => Text('${int0(c['productos'])}', style: ts(14, color: C.slate300))),
+            ],
+          ),
+        ]),
+      );
+
+  Future<void> _editar(BuildContext context, CategoriasViewModel vm, Map? c) async {
+    final nombre = TextEditingController(text: _txt(c?['nombre']));
+    var color = _txt(c?['color']).isEmpty ? _coloresCategoria.first : _txt(c?['color']).toUpperCase();
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => _FormDialog(
+        icon: Icons.category_outlined,
+        titulo: c == null ? 'Nueva categoría' : 'Editar categoría',
+        subtitulo: 'Nombre y color de la etiqueta',
+        vm: vm,
+        validar: () => nombre.text.trim().isEmpty ? 'El nombre es requerido' : null,
+        body: () => {
+          if (c != null) 'categoria_id': c['categoria_id'],
+          'nombre': nombre.text.trim(),
+          'color': color,
+        },
+        campos: (setState) => Column(mainAxisSize: MainAxisSize.min, children: [
+          Field('Nombre de la categoría',
+              child: TextField(
+                controller: nombre,
+                autofocus: true,
+                maxLength: 100,
+                decoration: const InputDecoration(hintText: 'Ej. Bebidas', counterText: ''),
+              )),
+          Field('Color',
+              child: Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final hex in _coloresCategoria)
+                  Semantics(
+                    button: true,
+                    selected: hex == color,
+                    label: 'Color $hex',
+                    child: InkWell(
+                      onTap: () => setState(() => color = hex),
+                      customBorder: const CircleBorder(),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: colorHex(hex),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: hex == color ? Colors.white : Colors.transparent, width: 3),
+                        ),
+                      ),
+                    ),
+                  ),
+              ])),
+        ]),
+      ),
+    );
+  }
+}
+
+// ================================================================ Estaciones
+
+class EstacionesScreen extends StatelessWidget {
+  const EstacionesScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) => VmView<EstacionesViewModel>(
+        create: EstacionesViewModel.new,
+        builder: (context, vm) => PageBody(children: [
+          PageTitle(
+            'Estaciones',
+            badge: '${vm.data!.length} registradas',
+            subtitle: 'Lectores RFID (ESP32). El hash de cada estación se configura en su firmware',
+            actions: [PrimaryButton('Nueva estación', icon: Icons.add, onPressed: () => _editar(context, vm, null))],
+          ),
+          DataCard(
+            rows: vm.data!,
+            emptyIcon: Icons.router_outlined,
+            emptyText: 'No hay estaciones registradas',
+            actions: (e) => _acciones(() => _editar(context, vm, e), () => _eliminar(context, vm, e)),
+            cols: [
+              Col('Estación', _nombreConAvatar, flex: 2),
+              Col('Hash', (e) => Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Tag(_txt(e['estacion_hash']))),
+                    ActionIcon(Icons.copy, tooltip: 'Copiar hash', onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: _txt(e['estacion_hash'])));
+                      if (context.mounted) toast(context, 'Hash copiado');
+                    }),
+                  ]), flex: 3),
+              Col('Estado', (e) => bool0(e['activo'])
+                  ? const Pill('Activa')
+                  : const Pill('Inactiva', color: C.slate400)),
+            ],
+          ),
+        ]),
+      );
+
+  Future<void> _editar(BuildContext context, EstacionesViewModel vm, Map? e) async {
+    final nombre = TextEditingController(text: _txt(e?['nombre']));
+    var activo = e == null || bool0(e['activo']);
+    var regenerar = false;
+    await showDialog<bool>(
+      context: context,
+      builder: (_) => _FormDialog(
+        icon: Icons.router_outlined,
+        titulo: e == null ? 'Nueva estación' : 'Editar estación',
+        subtitulo: e == null ? 'El hash se genera al guardar' : 'Nombre, estado y hash',
+        vm: vm,
+        validar: () => nombre.text.trim().isEmpty ? 'El nombre es requerido' : null,
+        body: () => {
+          if (e != null) 'estacion_id': e['estacion_id'],
+          'nombre': nombre.text.trim(),
+          'activo': activo,
+          if (regenerar) 'regenerar_hash': true,
+        },
+        campos: (setState) => Column(mainAxisSize: MainAxisSize.min, children: [
+          Field('Nombre de la estación',
+              child: TextField(
+                controller: nombre,
+                autofocus: true,
+                maxLength: 100,
+                decoration: const InputDecoration(hintText: 'Ej. Caja 1', counterText: ''),
+              )),
+          CheckCard(
+            value: activo,
+            onChanged: (v) => setState(() => activo = v),
+            title: 'Estación activa',
+            description: 'Las estaciones inactivas no aparecen en el login',
+          ),
+          if (e != null) ...[
+            const SizedBox(height: 12),
+            CheckCard(
+              value: regenerar,
+              onChanged: (v) => setState(() => regenerar = v),
+              title: 'Generar un hash nuevo',
+              description: 'El lector con el hash anterior dejará de funcionar hasta reconfigurarlo',
+            ),
+          ],
         ]),
       ),
     );

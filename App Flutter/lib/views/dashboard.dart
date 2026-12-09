@@ -140,7 +140,26 @@ class DashboardScreen extends StatelessWidget {
                   Icons.shopping_bag_outlined,
                   color: C.violet),
               StatTile('Ticket promedio', money(ticket), 'Por venta', Icons.show_chart, color: C.amber),
+              // Campos del servidor nuevo: utilidad (precio - costo) y productos bajo su stock mínimo.
+              if (r.containsKey('utilidad_total'))
+                StatTile('Utilidad', money(r['utilidad_total']), 'Hoy: ${money(r['utilidad_hoy'])}', Icons.trending_up,
+                    valueColor: C.emerald),
+              if (r.containsKey('productos_stock_bajo'))
+                StatTile('Stock bajo', '${int0(r['productos_stock_bajo'])}', 'Productos en o bajo su mínimo',
+                    Icons.warning_amber_rounded,
+                    color: C.rose),
             ]),
+            if ((d['stock_bajo'] as List? ?? []).isNotEmpty)
+              DataCard(
+                rows: d['stock_bajo'] as List,
+                paginate: false,
+                header: Text('Productos por reabastecer', style: ts(14, color: Colors.white, weight: FontWeight.w700)),
+                cols: [
+                  Col('Producto', (p) => Text('${p['nombre']}', style: ts(14, weight: FontWeight.w500)), flex: 3),
+                  Col('Stock', (p) => Pill('${int0(p['stock'])} uds.', color: C.rose)),
+                  Col('Mínimo', (p) => Text('${int0(p['stock_minimo'])}', style: ts(14, color: C.slate400))),
+                ],
+              ),
             if (wide)
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(flex: 8, child: grafica),

@@ -1,8 +1,9 @@
 import '../core/formato.dart';
+import '../data/api.dart';
 import '../data/repositories/turnos_repository.dart';
 import 'base_view_model.dart';
 
-typedef TurnosData = ({Map? turno, List historial});
+typedef TurnosData = ({Map? turno, List historial, List caja});
 
 /// Turno de caja actual, apertura, corte e historial con métricas.
 class TurnosViewModel extends AsyncViewModel<TurnosData> {
@@ -12,7 +13,24 @@ class TurnosViewModel extends AsyncViewModel<TurnosData> {
   @override
   Future<TurnosData> fetch() async {
     final r = await Future.wait([repo.actual(), repo.historial()]);
-    return (turno: r[0] as Map?, historial: r[1] as List);
+    final turno = r[0] as Map?;
+    return (turno: turno, historial: r[1] as List, caja: turno == null ? [] : await _caja());
+  }
+
+  /// Entradas/salidas de efectivo del turno; vacío si el servidor aún no tiene la migración.
+  Future<List> _caja() async {
+    try {
+      return await repo.movimientos();
+    } on ApiException catch (e) {
+      if (e.status == 'offline') rethrow;
+      return [];
+    }
+  }
+
+  /// Registra una entrada o salida de efectivo (el servidor valida que alcance el efectivo en caja).
+  Future<void> movimientoCaja(String tipo, double monto, String concepto) async {
+    await repo.movimiento(tipo, monto, concepto.trim());
+    await load();
   }
 
   List get _h => data!.historial;

@@ -7,8 +7,23 @@ class VentasViewModel extends AsyncViewModel<List> {
   final VentasRepository repo;
   VentasViewModel([VentasRepository? repo]) : repo = repo ?? VentasRepository();
 
+  String? estado; // null = todas, COMPLETADA, CANCELADA
+
   @override
-  Future<List> fetch() => repo.historial();
+  Future<List> fetch() => repo.historial(estado: estado);
+
+  void filtrar(String? e) {
+    estado = e;
+    load();
+  }
+
+  static bool cancelada(Map venta) => venta['estado'] == 'CANCELADA';
+
+  /// Cancela la venta (devuelve el stock) y recarga el historial.
+  Future<void> cancelar(Map venta, String motivo) async {
+    await repo.cancelar(venta['venta_id'], motivo.trim());
+    await load();
+  }
 
   /// Unidades vendidas en una venta (suma de cantidades del detalle).
   static int articulos(Map venta) =>
