@@ -15,22 +15,53 @@ class LoginViewModel extends ChangeNotifier {
   /// Estado del websocket ("Lector en línea" / "Conectando...").
   ValueListenable<bool> get conectado => Realtime.connected;
 
-  String estado = 'esperando'; // esperando | autorizado | denegado | sin_rfid
+  String estado = 'configurar'; // configurar | esperando | autorizado | denegado | sin_rfid
   String mensaje = '';
   bool loading = false;
   String? _canal;
   Timer? _reset;
   bool _disposed = false;
 
-  // shortcut: el token del simulador vive solo en memoria; quitar el simulador al tener la placa.
-  static String loginUidToken = '';
+  /// Estaciones activas para el selector (igual que el login web).
+  List<Map<String, dynamic>> estaciones = [];
+  bool cargandoEstaciones = false;
+
+  static const mensajeEspera = 'Acerca tu tarjeta al lector para iniciar sesión';
+  static const mensajeConfigurar = 'Selecciona la estación de este equipo para habilitar el lector';
+
+  /// Carga estaciones activas; conserva la guardada si sigue activa, o elige la única.
+  Future<void> cargarEstaciones() async {
+    cargandoEstaciones = true;
+    if (!_disposed) notifyListeners();
+    try {
+      estaciones = [
+        for (final e in await repo.estaciones())
+          if (e['activo'] == true || '${e['activo']}' == '1') Map<String, dynamic>.from(e as Map),
+      ];
+      final guardada = Session.i.estacionHash;
+      final hash = estaciones.any((e) => e['estacion_hash'] == guardada)
+          ? guardada
+          : (estaciones.length == 1 ? '${estaciones.first['estacion_hash']}' : '');
+      if (hash != guardada) await Session.i.setEstacion(hash);
+      if (estaciones.isEmpty) {
+        _set('denegado', 'No hay estaciones activas configuradas');
+      } else {
+        await escucharRfid();
+      }
+    } catch (_) {
+      _set('denegado', 'No se pudieron cargar las estaciones');
+    } finally {
+      cargandoEstaciones = false;
+      if (!_disposed) notifyListeners();
+    }
+  }
 
   Future<void> escucharRfid() async {
     if (_canal != null) await Realtime.leave(_canal!);
     _canal = null;
     final hash = Session.i.estacionHash;
     if (!Realtime.supported) return _set('sin_rfid', 'Lector RFID no disponible en esta plataforma');
-    if (hash.isEmpty) return _set('sin_rfid', 'Estación no configurada (falta estacion_hash)');
+    if (hash.isEmpty) return _set('configurar', mensajeConfigurar);
     _canal = 'rfid-login.$hash';
     final ok = await Realtime.listen(_canal!, 'rfid.scanned', (e) {
       if (e['estacion_hash'] != null && e['estacion_hash'] != hash) return;
@@ -45,7 +76,7 @@ class LoginViewModel extends ChangeNotifier {
     ok ? _esperando() : _set('sin_rfid', 'No se pudo conectar al servicio en tiempo real');
   }
 
-  void _esperando() => _set('esperando', 'Acerca tu tarjeta al lector para iniciar sesión');
+  void _esperando() => _set('esperando', mensajeEspera);
 
   void _denegar(String msg, Duration volver) {
     _set('denegado', msg);
@@ -69,23 +100,6 @@ class LoginViewModel extends ChangeNotifier {
     } finally {
       loading = false;
       if (!_disposed) notifyListeners();
-    }
-  }
-
-  /// Simula la placa ESP32: mismo POST /login_uid que haría el lector RFID.
-  Future<void> simularTarjeta(String uid, String token) async {
-    loginUidToken = token;
-    try {
-      await Session.i.save(await repo.loginUid({'uid': uid, 'token': token, 'estacion_hash': Session.i.estacionHash}));
-    } on ApiException catch (e) {
-      _denegar(
-        switch (e.status) {
-          'wrong_user' => 'Tarjeta no autorizada (UID no registrado o usuario inactivo)',
-          'invalid' => 'LOGIN_UID_TOKEN incorrecto',
-          _ => e.message,
-        },
-        const Duration(seconds: 3),
-      );
     }
   }
 

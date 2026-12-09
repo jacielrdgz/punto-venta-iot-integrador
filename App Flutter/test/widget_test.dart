@@ -18,10 +18,13 @@ void main() {
     expect(fecha(null), '-');
   });
 
-  testWidgets('login muestra formulario', (tester) async {
+  testWidgets('login igual al web: selector de estación y solo RFID', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
     await tester.pump();
-    expect(find.text('Entrar con usuario y contraseña'), findsOneWidget);
+    expect(find.text('ESTACIÓN'), findsOneWidget);
+    expect(find.text('Recargar'), findsOneWidget);
+    expect(find.text('Autenticación exclusiva por tarjeta RFID'), findsOneWidget);
+    expect(find.text('Iniciar sesión'), findsNothing);
   });
 }

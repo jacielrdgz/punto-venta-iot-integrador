@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../viewmodels/pos_view_model.dart';
+import 'catalogos.dart' show fotoProductoUrl;
 import 'widgets.dart';
 
 class PuntoVentaScreen extends StatelessWidget {
@@ -242,6 +243,19 @@ class _PosState extends State<_Pos> {
     ]);
   }
 
+  Widget _fotoProducto(Map<String, dynamic> p) {
+    final inicial = Center(
+      child: Text('${p['nombre'] ?? ''}'.isEmpty ? '?' : '${p['nombre']}'[0].toUpperCase(),
+          style: ts(36, color: C.emerald.withValues(alpha: .6), weight: FontWeight.w900)),
+    );
+    final url = fotoProductoUrl(p['foto']);
+    if (url == null) return inicial;
+    return Image.network(url,
+        fit: BoxFit.cover,
+        webHtmlElementStrategy: WebHtmlElementStrategy.prefer,
+        errorBuilder: (_, _, _) => inicial);
+  }
+
   Widget _productoCard(Map<String, dynamic> p) {
     final stock = p['stock'] as int;
     final enCarrito = vm.carrito[int0(p['producto_id'])] ?? 0;
@@ -260,35 +274,51 @@ class _PosState extends State<_Pos> {
           borderRadius: BorderRadius.circular(16),
           hoverColor: C.hover,
           onTap: deshabilitado ? null : () => _agregar(p),
-          child: Container(
-            height: 168,
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: stock > 5 ? C.bg : stockColor.withValues(alpha: .1),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: stock > 5 ? C.slate800 : stockColor.withValues(alpha: .2)),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(width: 6, height: 6, decoration: BoxDecoration(color: stockColor, shape: BoxShape.circle)),
-                    const SizedBox(width: 6),
-                    Text('$stock',
-                        style: ts(11, weight: FontWeight.w700, color: stock > 5 ? C.slate300 : stockColor)),
+          child: SizedBox(
+            height: 250,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              // Foto 4:3 con stock y cantidad encima, como la tarjeta de la web.
+              Expanded(
+                child: Container(
+                  decoration: const BoxDecoration(color: C.panel, border: Border(bottom: BorderSide(color: C.border))),
+                  child: Stack(fit: StackFit.expand, children: [
+                    _fotoProducto(p),
+                    Positioned(
+                      top: 8,
+                      left: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: stock > 5 ? C.bg.withValues(alpha: .8) : stockColor.withValues(alpha: .15),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: stock > 5 ? C.slate700 : stockColor.withValues(alpha: .3)),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Container(width: 6, height: 6, decoration: BoxDecoration(color: stockColor, shape: BoxShape.circle)),
+                          const SizedBox(width: 6),
+                          Text('$stock',
+                              style: ts(11, weight: FontWeight.w700, color: stock > 5 ? C.slate100 : stockColor)),
+                        ]),
+                      ),
+                    ),
+                    if (enCarrito > 0)
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(color: C.emerald500, borderRadius: BorderRadius.circular(8)),
+                          child: Text('×$enCarrito', style: ts(12, color: C.bg, weight: FontWeight.w800)),
+                        ),
+                      ),
                   ]),
                 ),
-                const Spacer(),
-                if (enCarrito > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(color: C.emerald500, borderRadius: BorderRadius.circular(8)),
-                    child: Text('×$enCarrito', style: ts(12, color: C.bg, weight: FontWeight.w800)),
-                  ),
-              ]),
-              const SizedBox(height: 10),
-              Expanded(
+              ),
+              Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                height: 60,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${p['nombre']}',
                       maxLines: 2,
@@ -321,6 +351,8 @@ class _PosState extends State<_Pos> {
                   ),
                 ]),
               ),
+            ]),
+          ),
             ]),
           ),
         ),

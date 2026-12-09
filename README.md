@@ -23,7 +23,7 @@ En un punto de venta pequeño, varias personas usan la misma caja. Con usuario y
 
 **Solución:** acceso por tarjeta RFID personal validada contra la base de datos, cierre automático por
 ausencia detectada con un sensor, alarma en la nube por cada tarjeta no autorizada, y una app móvil
-para operar la caja (ventas, turnos, inventario, usuarios) y controlar el dispositivo a distancia.
+para operar la caja (ventas, turnos, inventario, usuarios). El dispositivo se monitorea y controla desde el dashboard de ThingsBoard.
 
 ## 2. Arquitectura integrada
 
@@ -47,8 +47,8 @@ Flujo bidireccional completo:
 
 1. **Sensores → MCU → Nube → App:** tarjeta y presencia van al backend, que avisa a la app por Pusher.
    La telemetría va a ThingsBoard.
-2. **App → Nube → MCU → Actuador:** el botón **Sonar buzzer** y el switch **LED amarillo** de la app
-   mandan un RPC a ThingsBoard, que lo reenvía al ESP32 por MQTT. El ESP32 responde.
+2. **Dashboard → Nube → MCU → Actuador:** el botón **Sonar buzzer** y el switch **LED amarillo** del dashboard
+   de ThingsBoard mandan un RPC que se reenvía al ESP32 por MQTT. El ESP32 responde.
 
 ## 3. Hardware
 
@@ -66,9 +66,9 @@ Conexiones y pines: [`ESP32/README.md`](ESP32/README.md#conexiones).
 ## 4. App móvil
 
 - **Patrón MVVM** con Provider: `views/` (pantallas) → `viewmodels/` (estado y lógica) → `data/repositories/`
-  (API, SQLite, ThingsBoard). Detalle en [`App Flutter/README.md`](App%20Flutter/README.md).
-- **Módulos:** dashboard, punto de venta, ventas, productos/catálogos, movimientos de efectivo, turnos,
-  usuarios y dispositivo ESP32.
+  (API y SQLite). Detalle en [`App Flutter/README.md`](App%20Flutter/README.md).
+- **Módulos:** los mismos de la app web: dashboard, punto de venta, turnos, productos, categorías, movimientos,
+  ventas, reportes, almacenes, conceptos, estaciones y usuarios.
 - **Interfaz** responsiva (teléfono, tablet y escritorio), tema oscuro consistente con la app web.
 - **SQLite:** los usuarios creados sin internet se guardan en el teléfono, sobreviven a reinicios y se
   sincronizan solos cada 30 s. La pestaña **Histórico local** permite consultarlos, reintentarlos y borrarlos.
@@ -83,7 +83,6 @@ Ninguna credencial está en el repositorio.
 | Dónde | Archivo | Qué llenar |
 |---|---|---|
 | ESP32 | `ESP32/punto_venta_esp32/secrets.h` (copia de `secrets_example.h`) | WiFi 2.4 GHz, `LOGIN_UID_TOKEN`, `ESTACION_HASH`, token de ThingsBoard |
-| App | Pantalla **Dispositivo** dentro de la app | Correo y contraseña de thingsboard.cloud y Device ID; solo se guarda el token de sesión |
 | App | `App Flutter/lib/data/api.dart` | URL de la API y `estacionHashDefault` (también se cambia desde el engrane del login) |
 | Backend | `.env` del backend (no incluido) | `LOGIN_UID_TOKEN`, base de datos, Pusher |
 
@@ -125,7 +124,7 @@ git clone --recurse-submodules <url-de-este-repo>
 | 3 | Persistencia SQLite | `lib/data/local_db.dart`, `usuarios_repository.dart`; pruebas en `test/offline_test.dart` |
 | 3 | Optimización hardware ↔ nube | Filtro de 2 s del sensor, antirrebote de tarjeta de 3 s, reconexión sin bloqueo |
 | 3 | README con credenciales WiFi/Cloud | Sección 5 |
-| 4 | Control bidireccional de actuadores | Pantalla **Dispositivo**: buzzer y LED amarillo por RPC de ThingsBoard |
+| 4 | Control bidireccional de actuadores | Dashboard de ThingsBoard: buzzer y LED amarillo por RPC |
 | 4 | Consumo asíncrono | `Future`/`async` en todos los repositorios; Pusher en segundo plano |
 | 4 | Hardware del smartphone | Cámara para la foto de perfil (`image_picker`) |
 | 4 | Ramas por funcionalidad | `feature/app-flutter`, `feature/esp32-firmware`, `feature/documentacion`, unidas a `main` |

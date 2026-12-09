@@ -346,7 +346,7 @@ class _UsuarioDialogState extends State<_UsuarioDialog> {
             child: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final p in UsuariosViewModel.permisosDisponibles)
                 FilterChip(
-                  label: Text(p, style: ts(11, weight: FontWeight.w600, color: _sel.contains(p) ? C.emerald : C.slate300)),
+                  label: Text(UsuariosViewModel.etiquetasPermiso[p] ?? p, style: ts(11, weight: FontWeight.w600, color: _sel.contains(p) ? C.emerald : C.slate300)),
                   selected: _sel.contains(p),
                   showCheckmark: false,
                   backgroundColor: C.bg,
