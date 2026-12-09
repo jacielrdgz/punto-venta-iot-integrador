@@ -8,6 +8,7 @@ import '../data/api.dart';
 import '../models/usuario_local.dart';
 import '../viewmodels/sincronizacion_view_model.dart';
 import '../viewmodels/usuarios_view_model.dart';
+import 'camara/camara.dart';
 import 'widgets.dart';
 
 String? fotoUrl(dynamic foto) {
@@ -227,15 +228,18 @@ class _UsuarioDialogState extends State<_UsuarioDialog> {
       ),
     );
     if (origen == null) return;
-    final f = await ImagePicker().pickImage(
-        source: origen, preferredCameraDevice: CameraDevice.front, maxWidth: 800, imageQuality: 85);
-    if (f == null) return;
-    final bytes = await f.readAsBytes();
-    if (!mounted) return;
-    if (bytes.length > 2 * 1024 * 1024) return toast(context, 'La imagen supera 2 MB', error: true);
+    final (Uint8List, String)? r;
+    if (origen == ImageSource.camera) {
+      r = await tomarFoto(context, frontal: true, maxWidth: 800);
+    } else {
+      final f = await ImagePicker().pickImage(source: origen, maxWidth: 800, imageQuality: 85);
+      r = f == null ? null : (await f.readAsBytes(), f.name.contains('.') ? f.name : 'foto.jpg');
+    }
+    if (r == null || !mounted) return;
+    if (r.$1.length > 2 * 1024 * 1024) return toast(context, 'La imagen supera 2 MB', error: true);
     setState(() {
-      _foto = bytes;
-      _fotoNombre = f.name.contains('.') ? f.name : 'foto.jpg';
+      _foto = r!.$1;
+      _fotoNombre = r.$2;
     });
   }
 

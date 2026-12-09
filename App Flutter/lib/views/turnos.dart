@@ -30,29 +30,25 @@ class TurnosScreen extends StatelessWidget {
               subtitle: 'Control persistente de turno, efectivo esperado, cálculos y registro histórico de cortes',
               actions: [
                 if (turno != null)
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.swap_vert, size: 18),
-                    label: const Text('Entrada / salida de efectivo'),
-                    onPressed: () => showDialog<void>(context: context, builder: (_) => _MovimientoCajaDialog(vm: vm)),
-                  ),
-                if (turno != null)
                   PrimaryButton('Realizar corte de caja', icon: Icons.lock_outline,
                       onPressed: () => showDialog<bool>(context: context, builder: (_) => _CorteDialog(vm: vm))),
               ],
             ),
-            if (turno != null) _TurnoActual(turno: turno) else const _AbrirTurno(),
+            if (turno != null) _TurnoActual(turno: turno, vm: vm) else const _AbrirTurno(),
+            // Movimientos de efectivo del turno: Fecha, Concepto, Usuario, Monto (como la web).
             if (turno != null && caja.isNotEmpty)
               DataCard(
                 rows: caja,
                 paginate: false,
-                header: Text('Movimientos de efectivo del turno', style: ts(14, color: Colors.white, weight: FontWeight.w700)),
                 cols: [
-                  Col('Tipo', (m) => m['tipo'] == 'ENTRADA'
-                      ? const Pill('Entrada', icon: Icons.south_west)
-                      : const Pill('Salida', icon: Icons.north_east, color: C.rose), flex: 1),
-                  Col('Concepto', (m) => Text('${m['concepto']}', style: ts(14)), flex: 3),
-                  Col('Monto', (m) => Text(money(m['monto']), style: ts(14, weight: FontWeight.w600))),
                   Col('Fecha', (m) => Text(fecha(m['fecha']), style: ts(12, color: C.slate400))),
+                  Col('Concepto', (m) => Text('${m['concepto']}', style: ts(14)), flex: 3),
+                  Col('Usuario', (m) => Text('${m['usuario'] ?? ''}', style: ts(12, color: C.slate300))),
+                  Col('Monto', (m) {
+                    final entrada = m['tipo'] == 'ENTRADA';
+                    return Text('${entrada ? '+' : '-'}${money(m['monto'])}',
+                        style: ts(14, weight: FontWeight.w600, color: entrada ? C.emerald : C.rose));
+                  }),
                 ],
               ),
             ResponsiveGrid(children: [
@@ -92,6 +88,9 @@ class TurnosScreen extends StatelessWidget {
                 Col('Ventas', (t) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                       Text(money(t['ventas_totales']), style: ts(12, color: C.emerald, weight: FontWeight.w700)),
                       Text('${int0(t['cantidad_ventas'])} venta(s)', style: ts(10, color: C.slate500)),
+                      if (num0(t['tarjeta_ventas']) > 0 || num0(t['transferencia_ventas']) > 0)
+                        Text('Tarj. ${money(t['tarjeta_ventas'])} · Transf. ${money(t['transferencia_ventas'])}',
+                            style: ts(10, color: C.slate500)),
                     ])),
                 Col('Esperado', (t) => Text(money(t['monto_esperado']), style: ts(12, weight: FontWeight.w600))),
                 Col('Contado', (t) => Text(money(t['monto_contado']), style: ts(12, color: Colors.white, weight: FontWeight.w600))),
@@ -129,9 +128,20 @@ class _Metrica extends StatelessWidget {
 
 class _TurnoActual extends StatelessWidget {
   final Map turno;
-  const _TurnoActual({required this.turno});
+  final TurnosViewModel vm;
+  const _TurnoActual({required this.turno, required this.vm});
 
-  Widget _caja(String label, String valor, {Color color = C.slate200, bool destacado = false}) => Container(
+  Widget _linea(String a, String b, {Color color = C.slate400}) => Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: Row(children: [
+          Expanded(child: Text(a, style: ts(11, color: color))),
+          Text(b, style: ts(11, color: color, weight: FontWeight.w600)),
+        ]),
+      );
+
+  Widget _caja(String label, String valor,
+          {Color color = C.slate200, bool destacado = false, List<Widget> extra = const []}) =>
+      Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: C.bg,
@@ -143,6 +153,7 @@ class _TurnoActual extends StatelessWidget {
               style: ts(11, color: destacado ? C.emerald : C.slate400, weight: FontWeight.w600).copyWith(letterSpacing: .8)),
           const SizedBox(height: 4),
           Text(valor, style: ts(destacado ? 24 : 20, color: color, weight: destacado ? FontWeight.w900 : FontWeight.w700)),
+          if (extra.isNotEmpty) ...[const SizedBox(height: 8), ...extra],
         ]),
       );
 
@@ -169,26 +180,38 @@ class _TurnoActual extends StatelessWidget {
             ),
           ]),
         ),
-        ResponsiveGrid(minItemWidth: 200, maxColumns: 3, children: [
+        // Mismas 4 cajas que la web: fondo, ventas (desglose por método), movimientos y esperado.
+        ResponsiveGrid(minItemWidth: 200, maxColumns: 4, children: [
           _caja('Fondo inicial', money(turno['monto_inicial'])),
-          _caja('Ventas del turno', money(turno['ventas_totales']), color: C.emerald),
-          _caja('Efectivo esperado', money(turno['monto_esperado']), color: Colors.white, destacado: true),
-        ]),
-        // Desglose del servidor nuevo (pagos por método y movimientos de efectivo).
-        if (turno.containsKey('efectivo_ventas')) ...[
-          const SizedBox(height: 16),
-          SummaryBox(rows: [
-            ('Ventas en efectivo', Text(money(turno['efectivo_ventas']), style: ts(13))),
-            ('Tarjeta', Text(money(turno['tarjeta_ventas']), style: ts(13))),
-            ('Transferencia', Text(money(turno['transferencia_ventas']), style: ts(13))),
-            ('Entradas de efectivo', Text('+${money(turno['entradas_efectivo'])}', style: ts(13, color: C.emerald))),
-            ('Salidas de efectivo', Text('−${money(turno['salidas_efectivo'])}', style: ts(13, color: C.rose))),
-            if (num0(turno['descuentos']) > 0) ('Descuentos', Text(money(turno['descuentos']), style: ts(13, color: C.amber))),
+          _caja('Ventas del turno', money(turno['ventas_totales']), color: C.emerald, extra: [
+            _linea('Efectivo', money(turno['efectivo_ventas'])),
+            _linea('Tarjeta', money(turno['tarjeta_ventas'])),
+            _linea('Transferencia', money(turno['transferencia_ventas'])),
             if (int0(turno['cantidad_canceladas']) > 0)
-              ('Ventas canceladas', Text('${int0(turno['cantidad_canceladas'])}', style: ts(13, color: C.rose))),
-            ('Utilidad', Text(money(turno['utilidad']), style: ts(13, color: C.emerald, weight: FontWeight.w600))),
+              _linea('Canceladas', '${int0(turno['cantidad_canceladas'])}', color: C.rose),
           ]),
-        ],
+          _caja('Movimientos de efectivo', money(num0(turno['entradas_efectivo']) - num0(turno['salidas_efectivo'])), extra: [
+            _linea('Entradas', '+${money(turno['entradas_efectivo'])}', color: C.emerald),
+            _linea('Salidas', '-${money(turno['salidas_efectivo'])}', color: C.rose),
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, runSpacing: 6, children: [
+              for (final (tipo, texto, icono) in const [
+                ('ENTRADA', 'Entrada', Icons.add),
+                ('SALIDA', 'Retiro / gasto', Icons.remove),
+              ])
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                  icon: Icon(icono, size: 14),
+                  label: Text(texto, style: ts(12, weight: FontWeight.w600)),
+                  onPressed: () => showDialog<void>(
+                      context: context,
+                      builder: (_) => _MovimientoCajaDialog(vm: vm, tipo: tipo, disponible: turno['monto_esperado'])),
+                ),
+            ]),
+          ]),
+          _caja('Efectivo esperado en caja', money(turno['monto_esperado']), color: Colors.white, destacado: true),
+        ]),
       ]),
     );
   }
@@ -364,7 +387,9 @@ class _CorteDialogState extends State<_CorteDialog> {
 /// Entrada o salida de efectivo durante el turno (retiros, cambio, pagos a proveedor...).
 class _MovimientoCajaDialog extends StatefulWidget {
   final TurnosViewModel vm;
-  const _MovimientoCajaDialog({required this.vm});
+  final String tipo;
+  final dynamic disponible;
+  const _MovimientoCajaDialog({required this.vm, required this.tipo, this.disponible});
   @override
   State<_MovimientoCajaDialog> createState() => _MovimientoCajaDialogState();
 }
@@ -372,7 +397,7 @@ class _MovimientoCajaDialog extends StatefulWidget {
 class _MovimientoCajaDialogState extends State<_MovimientoCajaDialog> {
   final _monto = TextEditingController();
   final _concepto = TextEditingController();
-  String _tipo = 'SALIDA';
+  late final String _tipo = widget.tipo;
   bool _saving = false;
 
   Future<void> _guardar() async {
@@ -388,21 +413,15 @@ class _MovimientoCajaDialogState extends State<_MovimientoCajaDialog> {
 
   @override
   Widget build(BuildContext context) => AppDialog(
-        icon: Icons.swap_vert,
-        title: 'Movimiento de efectivo',
-        subtitle: 'Se suma o resta del efectivo esperado del corte',
+        icon: _tipo == 'SALIDA' ? Icons.remove : Icons.add,
+        title: _tipo == 'SALIDA' ? 'Retiro o gasto de efectivo' : 'Entrada de efectivo',
+        subtitle: 'Disponible en caja: ${money(widget.disponible)}',
         maxWidth: 420,
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          PrimaryButton('Guardar', icon: Icons.check, loading: _saving, onPressed: _guardar),
+          PrimaryButton('Registrar', icon: Icons.check, loading: _saving, onPressed: _guardar),
         ],
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Segmented<String>(
-            value: _tipo,
-            options: const [('SALIDA', 'Salida', Icons.north_east), ('ENTRADA', 'Entrada', Icons.south_west)],
-            onChanged: (v) => setState(() => _tipo = v),
-          ),
-          const SizedBox(height: 16),
           Field('Monto',
               child: TextField(
                 controller: _monto,
@@ -411,11 +430,11 @@ class _MovimientoCajaDialogState extends State<_MovimientoCajaDialog> {
                 inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
                 decoration: const InputDecoration(prefixText: '\$ ', hintText: '0.00'),
               )),
-          Field('Concepto',
+          Field('Motivo',
               child: TextField(
                 controller: _concepto,
                 maxLength: 150,
-                decoration: const InputDecoration(hintText: 'Ej. Retiro a bóveda', counterText: ''),
+                decoration: const InputDecoration(hintText: 'Ej. Pago al proveedor de refrescos', counterText: ''),
               )),
         ]),
       );

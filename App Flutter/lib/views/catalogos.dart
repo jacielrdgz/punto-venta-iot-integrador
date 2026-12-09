@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/api.dart';
 import '../viewmodels/catalogos_view_model.dart';
+import 'camara/camara.dart';
 import 'widgets.dart';
 
 String _txt(dynamic v) => '${v ?? ''}'.trim();
@@ -264,17 +265,21 @@ class _ProductosScreenState extends State<ProductosScreen> {
                 icon: Icon(icono, size: 18),
                 label: Text(texto),
                 onPressed: () async {
-                  final f = await ImagePicker().pickImage(source: origen, maxWidth: 1000, imageQuality: 85);
-                if (f == null) return;
-                final bytes = await f.readAsBytes();
-                if (!mounted) return;
-                // El servidor acepta hasta 2 MB (jpg, png, webp).
-                if (bytes.length > 2 * 1024 * 1024) return toast(context, 'La imagen supera 2 MB', error: true);
-                setState(() {
-                  foto = bytes;
-                  fotoNombre = f.name.contains('.') ? f.name : 'foto.jpg';
-                });
-              },
+                  final (Uint8List, String)? r;
+                  if (origen == ImageSource.camera) {
+                    r = await tomarFoto(context);
+                  } else {
+                    final f = await ImagePicker().pickImage(source: origen, maxWidth: 1000, imageQuality: 85);
+                    r = f == null ? null : (await f.readAsBytes(), f.name.contains('.') ? f.name : 'foto.jpg');
+                  }
+                  if (r == null || !mounted) return;
+                  // El servidor acepta hasta 2 MB (jpg, png, webp).
+                  if (r.$1.length > 2 * 1024 * 1024) return toast(context, 'La imagen supera 2 MB', error: true);
+                  setState(() {
+                    foto = r!.$1;
+                    fotoNombre = r.$2;
+                  });
+                },
             ),
           ]),
           const SizedBox(height: 12),
