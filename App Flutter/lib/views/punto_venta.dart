@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../viewmodels/pos_view_model.dart';
 import 'catalogos.dart' show fotoProductoUrl;
+import 'impresion.dart';
 import 'widgets.dart';
 
 class PuntoVentaScreen extends StatelessWidget {
@@ -626,7 +627,14 @@ class _TicketDialog extends StatelessWidget {
         title: 'Venta registrada',
         subtitle: 'Folio #${venta['venta_id']}',
         maxWidth: 380,
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
+        actions: [
+          OutlinedButton.icon(
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: const Text('Imprimir ticket'),
+            onPressed: () => run(context, () => imprimirTicketVenta(venta['venta_id'])),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+        ],
         child: SummaryBox(
           rows: [
             if (num0(venta['descuento']) > 0) ...[

@@ -29,15 +29,14 @@ class ReportesScreen extends StatelessWidget {
                 badge: r == null ? null : '${(r['filas'] as List? ?? []).length} filas',
                 subtitle: 'Consulta en pantalla y exporta a Excel',
                 actions: [
-                  if (descargaDisponible)
-                    OutlinedButton.icon(
+                  OutlinedButton.icon(
                       icon: const Icon(Icons.table_view_outlined, size: 18),
                       label: const Text('Exportar a Excel'),
                       onPressed: !vm.listo
                           ? null
                           : () => run(context, () async {
                                 final (bytes, nombre) = await vm.excel();
-                                guardarArchivo(bytes, nombre);
+                                await guardarArchivo(bytes, nombre);
                               }),
                     ),
                 ]),

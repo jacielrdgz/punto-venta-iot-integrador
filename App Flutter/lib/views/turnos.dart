@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../viewmodels/turnos_view_model.dart';
+import 'impresion.dart';
 import 'widgets.dart';
 
 /// Turno y corte de caja: turno actual o apertura, métricas acumuladas e historial de cortes.
@@ -77,6 +78,10 @@ class TurnosScreen extends StatelessWidget {
               rows: historial,
               emptyIcon: Icons.inbox_outlined,
               emptyText: 'Aún no hay cortes de caja cerrados',
+              // Columna Imprimir de la web: comprobante del corte.
+              actions: (t) => [
+                ActionIcon(Icons.print_outlined, tooltip: 'Imprimir corte', onPressed: () => run(context, () => imprimirCorte(t))),
+              ],
               cols: [
                 Col('Turno', (t) => Text('#${t['turno_id']}', style: ts(12, color: C.slate300, weight: FontWeight.w700, mono: true)),
                     flex: 1),

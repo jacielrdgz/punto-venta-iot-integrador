@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/api.dart';
 import '../viewmodels/ventas_view_model.dart';
+import 'impresion.dart';
 import 'widgets.dart';
 
 class VentasScreen extends StatelessWidget {
@@ -81,7 +82,14 @@ void verDetalle(BuildContext context, Map venta) => showDialog<void>(
         title: 'Venta #${venta['venta_id']}',
         subtitle: fecha(venta['fecha']),
         maxWidth: 500,
-        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Cerrar'))],
+        actions: [
+          OutlinedButton.icon(
+            icon: const Icon(Icons.print_outlined, size: 18),
+            label: const Text('Imprimir ticket'),
+            onPressed: () => run(c, () => imprimirTicketVenta(venta['venta_id'])),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Cerrar')),
+        ],
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Container(
             clipBehavior: Clip.antiAlias,
