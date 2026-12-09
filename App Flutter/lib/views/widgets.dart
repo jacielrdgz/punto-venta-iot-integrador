@@ -36,7 +36,8 @@ TextStyle ts(double size, {Color color = C.slate200, FontWeight weight = FontWei
       fontSize: size,
       color: color,
       fontWeight: weight,
-      fontFamily: mono ? 'monospace' : null,
+      fontFamily: mono ? 'monospace' : 'Roboto', // explícita: sin ella flutter_test (capturas) dibuja cajas
+      fontFamilyFallback: const ['Segoe UI Symbol'], // flechas y símbolos que Roboto no trae
       fontFeatures: const [FontFeature.tabularFigures()],
     );
 
@@ -306,7 +307,12 @@ class PageTitle extends StatelessWidget {
         Wrap(spacing: 8, runSpacing: 8, children: actions),
       ]);
     }
-    return Row(children: [Expanded(child: info), const SizedBox(width: 16), ...actions]);
+    return Row(children: [
+      Expanded(child: info),
+      const SizedBox(width: 16),
+      // Varios botones: se acomodan en renglones en vez de desbordarse.
+      Flexible(child: Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: actions)),
+    ]);
   }
 }
 

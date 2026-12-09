@@ -16,3 +16,11 @@ String fecha(dynamic v) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
+
+/// Nombre legible de un método de pago del servidor.
+String metodoPago(dynamic m) => switch ('$m') {
+      'EFECTIVO' => 'Efectivo',
+      'TARJETA' => 'Tarjeta',
+      'TRANSFERENCIA' => 'Transferencia',
+      _ => '${m ?? ''}',
+    };

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/api.dart';
 import '../viewmodels/ventas_view_model.dart';
 import 'widgets.dart';
 
@@ -16,19 +17,32 @@ class VentasScreen extends StatelessWidget {
             subtitle: 'Historial de ventas y detalle de recibos',
             actions: [PrimaryButton('Actualizar', icon: Icons.refresh, onPressed: vm.load)],
           ),
+          FilterSelect<String?>(
+            value: vm.estado,
+            options: const [(null, 'Todas'), ('COMPLETADA', 'Completadas'), ('CANCELADA', 'Canceladas')],
+            onChanged: vm.filtrar,
+          ),
           DataCard(
             rows: vm.data!,
             emptyIcon: Icons.receipt_long_outlined,
             emptyText: 'No hay ventas registradas',
             actions: (v) => [
               ActionIcon(Icons.visibility_outlined, tooltip: 'Ver detalle', onPressed: () => verDetalle(context, v)),
+              if (Session.i.can('CANCELACIONES') && !VentasViewModel.cancelada(v))
+                ActionIcon(Icons.block, tooltip: 'Cancelar venta', color: C.rose, onPressed: () => _cancelar(context, vm, v)),
             ],
             cols: [
               Col('Folio', (v) => Pill('#${v['venta_id']}', square: true), flex: 1),
+              Col('Estado', (v) => VentasViewModel.cancelada(v)
+                  ? const Pill('Cancelada', color: C.rose)
+                  : const Pill('Completada'), flex: 1),
+              Col('Cajero', (v) => Text('${v['cajero'] ?? '—'}', style: ts(14, color: C.slate300))),
               Col('Fecha', (v) => Text(fecha(v['fecha']), style: ts(14, color: C.slate400))),
               Col('Artículos', (v) => Tag('${VentasViewModel.articulos(v)} uds.', mono: false)),
               Col('Total', (v) => Text(money(v['total']), style: ts(14, color: Colors.white, weight: FontWeight.w700))),
-              Col('Pago con', (v) => Text(money(v['pago_con']), style: ts(14, color: C.slate400))),
+              Col('Pago', (v) => Text(
+                  {for (final p in (v['pagos'] as List? ?? [])) metodoPago(p['metodo'])}.join(' + ').ifEmpty(money(v['pago_con'])),
+                  style: ts(14, color: C.slate400))),
               Col('Cambio', (v) => Text(money(v['cambio']), style: ts(14, color: C.emerald, weight: FontWeight.w600))),
             ],
           ),
@@ -55,8 +69,17 @@ void verDetalle(BuildContext context, Map venta) => showDialog<void>(
             ]),
           ),
           const SizedBox(height: 16),
+          if (VentasViewModel.cancelada(venta))
+            WarnBanner('Cancelada${venta['cancelado_por_nombre'] == null ? '' : ' por ${venta['cancelado_por_nombre']}'}:',
+                '${venta['motivo_cancelacion'] ?? ''}'),
           SummaryBox(
             rows: [
+              if (num0(venta['descuento']) > 0)
+                ('Descuento', Text('−${money(venta['descuento'])}', style: ts(14, color: C.amber))),
+              if (num0(venta['impuestos']) > 0) ('IVA incluido', Text(money(venta['impuestos']), style: ts(14))),
+              for (final p in (venta['pagos'] as List? ?? []))
+                ('${metodoPago(p['metodo'])}${p['referencia'] == null ? '' : ' (${p['referencia']})'}',
+                    Text(money(p['monto']), style: ts(14))),
               ('Pago con', Text(money(venta['pago_con']), style: ts(14))),
               ('Cambio', Text(money(venta['cambio']), style: ts(14, color: C.emerald, weight: FontWeight.w600))),
             ],
@@ -83,4 +106,41 @@ Widget _fila(List<String> c, {bool header = false}) {
       Expanded(flex: 3, child: Text(c[3], textAlign: TextAlign.right, style: st(3))),
     ]),
   );
+}
+
+extension on String {
+  String ifEmpty(String otro) => isEmpty ? otro : this;
+}
+
+Future<void> _cancelar(BuildContext context, VentasViewModel vm, Map venta) async {
+  final motivo = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AppDialog(
+      icon: Icons.block,
+      title: 'Cancelar venta #${venta['venta_id']}',
+      subtitle: 'El stock regresa al almacén. Solo ventas del turno abierto.',
+      maxWidth: 420,
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Volver')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: C.rose),
+          onPressed: () {
+            if (motivo.text.trim().length < 3) return toast(c, 'Escribe el motivo (mínimo 3 caracteres)', error: true);
+            Navigator.pop(c, true);
+          },
+          child: const Text('Cancelar venta'),
+        ),
+      ],
+      child: Field('Motivo',
+          child: TextField(
+            controller: motivo,
+            autofocus: true,
+            maxLength: 255,
+            decoration: const InputDecoration(hintText: 'Ej. Error en el cobro', counterText: ''),
+          )),
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  await run(context, () => vm.cancelar(venta, motivo.text), ok: 'Venta cancelada');
 }

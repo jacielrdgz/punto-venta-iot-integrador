@@ -12,6 +12,7 @@ import 'dashboard.dart';
 import 'dispositivo.dart';
 import 'movimientos.dart';
 import 'punto_venta.dart';
+import 'reportes.dart';
 import 'turnos.dart';
 import 'usuarios.dart';
 import 'ventas.dart';
@@ -54,6 +55,13 @@ final menu = <MenuItem>[
     () => const ProductosScreen(),
   ),
   MenuItem(
+    '/categorias',
+    'Categorías',
+    Icons.category_outlined,
+    'PRODUCTOS',
+    () => const CategoriasScreen(),
+  ),
+  MenuItem(
     '/movimientos',
     'Movimientos',
     Icons.send_outlined,
@@ -66,6 +74,13 @@ final menu = <MenuItem>[
     Icons.shopping_cart_outlined,
     'VENTAS',
     () => const VentasScreen(),
+  ),
+  MenuItem(
+    '/reportes',
+    'Reportes',
+    Icons.bar_chart,
+    'REPORTES',
+    () => const ReportesScreen(),
   ),
   MenuItem(
     '/almacenes',
@@ -87,6 +102,13 @@ final menu = <MenuItem>[
     Icons.people_outline,
     'USUARIOS',
     () => const UsuariosScreen(),
+  ),
+  MenuItem(
+    '/estaciones',
+    'Estaciones',
+    Icons.router_outlined,
+    'ESTACIONES',
+    () => const EstacionesScreen(),
   ),
   MenuItem('/dispositivo', 'Dispositivo', Icons.sensors, null, () => const DispositivoScreen()),
 ];

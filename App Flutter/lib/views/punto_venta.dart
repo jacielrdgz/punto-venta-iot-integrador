@@ -25,6 +25,9 @@ class _PosState extends State<_Pos> {
   final _busqueda = TextEditingController();
   final _busquedaFocus = FocusNode();
   final _pago = TextEditingController();
+  final _descuento = TextEditingController();
+  final _tarjeta = TextEditingController();
+  final _referencia = TextEditingController();
   final _carritoKey = GlobalKey();
   bool _saving = false;
 
@@ -52,20 +55,29 @@ class _PosState extends State<_Pos> {
     vm.setPago(texto);
   }
 
+  void _limpiarCampos() {
+    for (final c in [_pago, _descuento, _tarjeta, _referencia]) {
+      c.clear();
+    }
+  }
+
   void _limpiar() {
-    _pago.clear();
+    _limpiarCampos();
     vm.limpiar();
   }
 
   Future<void> _cobrar() async {
-    if (!_puedeCobrar) return;
+    if (!_puedeCobrar) {
+      if (vm.carrito.isNotEmpty && vm.errorCobro != null) toast(context, vm.errorCobro!, error: true);
+      return;
+    }
     setState(() => _saving = true);
     Map? venta;
     await run(context, () async => venta = await vm.cobrar());
     if (!mounted) return;
     setState(() => _saving = false);
     if (venta == null) return;
-    _pago.clear();
+    _limpiarCampos();
     await showDialog<void>(context: context, builder: (c) => _TicketDialog(venta: venta!));
     _busquedaFocus.requestFocus();
   }
@@ -319,7 +331,10 @@ class _PosState extends State<_Pos> {
   Widget _terminal() {
     final d = vm.data!;
     final pago = vm.pagoCon;
-    final diferencia = (pago ?? 0) - vm.total;
+    final diferencia = (pago ?? 0) - vm.efectivoRequerido;
+    final dinero = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))];
+    Widget etiqueta(String t) =>
+        Text(t, style: ts(11, color: C.slate400, weight: FontWeight.w700).copyWith(letterSpacing: 1));
     return AppCard(
       padding: EdgeInsets.zero,
       radius: 24,
@@ -333,7 +348,7 @@ class _PosState extends State<_Pos> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('Terminal de Cobro', style: ts(14, color: Colors.white, weight: FontWeight.w700)),
-                Text('${d.almacen != null ? '${d.almacen!['nombre']} · ' : ''}$vm.articulos artículos en orden',
+                Text('${d.almacen != null ? '${d.almacen!['nombre']} · ' : ''}${vm.articulos} artículos en orden',
                     style: ts(11, color: C.slate400)),
               ]),
             ),
@@ -369,11 +384,69 @@ class _PosState extends State<_Pos> {
               ),
               Text(money(vm.total), style: ts(30, color: Colors.white, weight: FontWeight.w900)),
             ]),
+            if (vm.descuento > 0)
+              Align(
+                alignment: Alignment.centerRight,
+                child: Text('Subtotal ${money(vm.subtotal)} · Descuento −${money(vm.descuento)}',
+                    style: ts(12, color: C.amber)),
+              ),
+            const SizedBox(height: 16),
+            etiqueta('MÉTODO DE PAGO'),
+            const SizedBox(height: 8),
+            Segmented<String>(
+              value: vm.metodo,
+              options: const [
+                ('EFECTIVO', 'Efectivo', Icons.payments_outlined),
+                ('TARJETA', 'Tarjeta', Icons.credit_card),
+                ('TRANSFERENCIA', 'Transferencia', Icons.swap_horiz),
+                ('MIXTO', 'Mixto', Icons.call_split),
+              ],
+              onChanged: vm.setMetodo,
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _descuento,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: dinero,
+                  onChanged: vm.setDescuento,
+                  decoration: const InputDecoration(labelText: 'Descuento', prefixText: '\$ ', hintText: '0.00'),
+                ),
+              ),
+              if (vm.metodo != 'EFECTIVO') ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: _referencia,
+                    maxLength: 100,
+                    onChanged: vm.setReferencia,
+                    decoration: InputDecoration(
+                      labelText: vm.metodo == 'TRANSFERENCIA' ? 'Folio' : 'Autorización',
+                      hintText: 'Opcional',
+                      counterText: '',
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+            if (vm.metodo == 'MIXTO') ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _tarjeta,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: dinero,
+                onChanged: vm.setTarjeta,
+                decoration: const InputDecoration(labelText: 'Monto con tarjeta', prefixText: '\$ ', hintText: '0.00'),
+              ),
+            ],
+            if (vm.usaEfectivo) ...[
             const SizedBox(height: 16),
             Row(children: [
               Expanded(
-                child: Text('EFECTIVO RECIBIDO',
-                    style: ts(11, color: C.slate400, weight: FontWeight.w700).copyWith(letterSpacing: 1)),
+                child: etiqueta(vm.metodo == 'MIXTO'
+                    ? 'EFECTIVO RECIBIDO (FALTAN ${money(vm.efectivoRequerido)})'
+                    : 'EFECTIVO RECIBIDO'),
               ),
               if (vm.total > 0 && pago != null)
                 Text(diferencia >= 0 ? 'Cambio: ${money(diferencia)}' : 'Faltan: ${money(-diferencia)}',
@@ -383,7 +456,7 @@ class _PosState extends State<_Pos> {
             TextField(
               controller: _pago,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              inputFormatters: dinero,
               onChanged: vm.setPago,
               onSubmitted: (_) => _cobrar(),
               style: ts(18, color: Colors.white, weight: FontWeight.w700),
@@ -392,9 +465,10 @@ class _PosState extends State<_Pos> {
             if (vm.total > 0) ...[
               const SizedBox(height: 8),
               Row(children: [
-                _montoRapido('Exacto', vm.total, destacado: true),
+                _montoRapido('Exacto', vm.efectivoRequerido, destacado: true),
                 for (final m in _denominaciones) _montoRapido('\$$m', m.toDouble()),
               ]),
+            ],
             ],
             const SizedBox(height: 16),
             FilledButton(
@@ -523,8 +597,14 @@ class _TicketDialog extends StatelessWidget {
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar'))],
         child: SummaryBox(
           rows: [
+            if (num0(venta['descuento']) > 0) ...[
+              ('Subtotal', Text(money(venta['subtotal']), style: ts(14))),
+              ('Descuento', Text('−${money(venta['descuento'])}', style: ts(14, color: C.amber))),
+            ],
             ('Total', Text(money(venta['total']), style: ts(14, color: Colors.white, weight: FontWeight.w700))),
-            ('Pago con', Text(money(venta['pago_con']), style: ts(14))),
+            for (final p in (venta['pagos'] as List? ?? []))
+              (metodoPago(p['metodo']), Text(money(p['monto']), style: ts(14))),
+            if ((venta['pagos'] as List? ?? []).isEmpty) ('Pago con', Text(money(venta['pago_con']), style: ts(14))),
           ],
           total: ('Cambio', Text(money(venta['cambio']), style: ts(16, color: C.emerald, weight: FontWeight.w700))),
         ),

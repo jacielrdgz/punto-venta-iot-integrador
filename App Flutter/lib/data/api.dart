@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Misma API que la app web (Laravel). Respuesta: {status, dataset, message}.
 const apiUrl = 'https://punto-venta-esp32.duckdns.org/backend/api';
 const fotosUrl = 'https://punto-venta-esp32.duckdns.org/pp';
+const fotosProductosUrl = 'https://punto-venta-esp32.duckdns.org/productos';
 
 /// Estación por defecto (la misma que usa la utilidad web). Se puede cambiar desde el engrane del login.
 const estacionHashDefault = 'est_7f9c2a4b8e1d6035a9c4e2b71f8d3062';

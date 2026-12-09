@@ -12,7 +12,10 @@ class UsuariosViewModel extends AsyncViewModel<UsuariosData> {
   final UsuariosRepository repo;
   UsuariosViewModel([UsuariosRepository? repo]) : repo = repo ?? UsuariosRepository();
 
-  static const permisosDisponibles = ['USUARIOS', 'VENTAS', 'PRODUCTOS', 'ALMACENES', 'CONCEPTOS', 'MOVIMIENTOS'];
+  static const permisosDisponibles = [
+    'USUARIOS', 'VENTAS', 'PRODUCTOS', 'ALMACENES', 'CONCEPTOS', 'MOVIMIENTOS', //
+    'CANCELACIONES', 'REPORTES', 'ESTACIONES',
+  ];
 
   String vista = 'servidor'; // servidor | local
 

@@ -82,7 +82,7 @@ ThemeData _theme() {
         disabledBackgroundColor: C.slate800,
         disabledForegroundColor: C.slate500,
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+        textStyle: const TextStyle(fontFamily: 'Roboto', fontWeight: FontWeight.w600, fontSize: 14),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
     ),

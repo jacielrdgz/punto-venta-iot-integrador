@@ -177,13 +177,15 @@ class _LoginScreenState extends State<LoginScreen> {
           const Icon(Icons.lock_outline, size: 14, color: C.slate500),
           const SizedBox(width: 8),
           Expanded(child: Text('Terminal bloqueada', style: ts(12, color: C.slate400, weight: FontWeight.w600))),
-          ValueListenableBuilder<bool>(
-            valueListenable: _vm.conectado,
-            builder: (_, conectado, _) {
-              final on = conectado && _estado != 'sin_rfid';
-              return Pill(on ? 'Lector en línea' : (_estado == 'sin_rfid' ? 'Sin lector' : 'Conectando...'),
-                  color: on ? C.emerald : C.amber, dot: true);
-            },
+          Flexible(
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _vm.conectado,
+              builder: (_, conectado, _) {
+                final on = conectado && _estado != 'sin_rfid';
+                return Pill(on ? 'Lector en línea' : (_estado == 'sin_rfid' ? 'Sin lector' : 'Conectando...'),
+                    color: on ? C.emerald : C.amber, dot: true);
+              },
+            ),
           ),
           const SizedBox(width: 4),
           ActionIcon(Icons.badge_outlined, tooltip: 'Simular tarjeta RFID', onPressed: _simularTarjeta),
