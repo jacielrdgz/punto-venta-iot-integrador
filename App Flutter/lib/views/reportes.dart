@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/formato.dart';
 import '../viewmodels/reportes_view_model.dart';
+import 'descarga/descarga.dart';
 import 'widgets.dart';
 
 class ReportesScreen extends StatelessWidget {
@@ -13,7 +14,6 @@ class ReportesScreen extends StatelessWidget {
         builder: (context, vm) {
           final r = vm.data!.reporte;
           final columnas = [for (final c in (r?['columnas'] as List? ?? [])) c as Map];
-          final totales = r?['totales'] as Map? ?? {};
           Future<void> elegir(bool inicio) async {
             final d = await showDatePicker(
               context: context,
@@ -27,7 +27,20 @@ class ReportesScreen extends StatelessWidget {
           return PageBody(children: [
             PageTitle('Reportes',
                 badge: r == null ? null : '${(r['filas'] as List? ?? []).length} filas',
-                subtitle: 'Ventas, utilidad, cortes de caja, kardex e inventario bajo mínimo'),
+                subtitle: 'Consulta en pantalla y exporta a Excel',
+                actions: [
+                  if (descargaDisponible)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.table_view_outlined, size: 18),
+                      label: const Text('Exportar a Excel'),
+                      onPressed: !vm.listo
+                          ? null
+                          : () => run(context, () async {
+                                final (bytes, nombre) = await vm.excel();
+                                guardarArchivo(bytes, nombre);
+                              }),
+                    ),
+                ]),
             Segmented<String>(
               value: vm.tipo,
               options: [for (final (id, label) in ReportesViewModel.tipos) (id, label, null)],
@@ -64,19 +77,29 @@ class ReportesScreen extends StatelessWidget {
                   onChanged: (v) => vm.cambiar(almacen: () => v),
                 ),
               ],
-              if (vm.loading) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              PrimaryButton('Consultar', icon: Icons.search, loading: vm.loading, onPressed: vm.load),
+              if (vm.usaFechas)
+                for (final (dias, texto) in const [(1, 'Hoy'), (7, '7 días'), (30, '30 días')])
+                  TextButton(onPressed: () => vm.rango(dias), child: Text(texto)),
             ]),
             if (vm.error != null) WarnBanner('No se pudo generar el reporte.', '${vm.error}'),
             if (!vm.listo)
               const WarnBanner('Kardex:', 'selecciona un producto para ver sus movimientos.')
             else if (r != null) ...[
-              if (totales.isNotEmpty)
-                SummaryBox(rows: [
-                  for (final c in columnas)
-                    if (totales.containsKey(c['field']))
-                      ('${c['header']}',
-                          Text(ReportesViewModel.formato(totales[c['field']], '${c['tipo']}'),
-                              style: ts(14, color: C.slate200, weight: FontWeight.w600))),
+              if (vm.tarjetas(r).isNotEmpty)
+                ResponsiveGrid(children: [
+                  for (final (label, valor, extra) in vm.tarjetas(r))
+                    AppCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(label.toUpperCase(),
+                            style: ts(11, color: C.slate400, weight: FontWeight.w600).copyWith(letterSpacing: .8)),
+                        const SizedBox(height: 2),
+                        Text(valor, style: ts(18, color: Colors.white, weight: FontWeight.w700)),
+                        if (extra.isNotEmpty)
+                          Text(extra, maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(11, color: C.slate500)),
+                      ]),
+                    ),
                 ]),
               DataCard(
                 rows: r['filas'] as List? ?? [],

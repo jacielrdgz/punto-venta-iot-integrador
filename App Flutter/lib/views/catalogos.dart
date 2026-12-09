@@ -524,7 +524,7 @@ class CategoriasScreen extends StatelessWidget {
           PageTitle(
             'Categorías',
             badge: '${vm.data!.length} registradas',
-            subtitle: 'Agrupa los productos del catálogo y el punto de venta',
+            subtitle: 'Agrupa los productos para filtrarlos en el punto de venta y en los reportes',
             actions: [PrimaryButton('Nueva categoría', icon: Icons.add, onPressed: () => _editar(context, vm, null))],
           ),
           DataCard(
@@ -604,7 +604,7 @@ class EstacionesScreen extends StatelessWidget {
           PageTitle(
             'Estaciones',
             badge: '${vm.data!.length} registradas',
-            subtitle: 'Lectores RFID (ESP32). El hash de cada estación se configura en su firmware',
+            subtitle: 'Cajas con lector RFID (ESP32). Cada estación se identifica con su hash.',
             actions: [PrimaryButton('Nueva estación', icon: Icons.add, onPressed: () => _editar(context, vm, null))],
           ),
           DataCard(
@@ -614,7 +614,7 @@ class EstacionesScreen extends StatelessWidget {
             actions: (e) => _acciones(() => _editar(context, vm, e), () => _eliminar(context, vm, e)),
             cols: [
               Col('Estación', _nombreConAvatar, flex: 2),
-              Col('Hash', (e) => Row(mainAxisSize: MainAxisSize.min, children: [
+              Col('Hash para el ESP32', (e) => Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: Tag(_txt(e['estacion_hash']))),
                     ActionIcon(Icons.copy, tooltip: 'Copiar hash', onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: _txt(e['estacion_hash'])));

@@ -17,6 +17,10 @@ String fecha(dynamic v) {
   return '${two(d.day)}/${two(d.month)}/${d.year} ${two(d.hour)}:${two(d.minute)}';
 }
 
+/// dd/mm/aaaa de un filtro de fecha, o "—" si no hay.
+String fechaCorta(DateTime? d) =>
+    d == null ? '—' : '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+
 /// Nombre legible de un método de pago del servidor.
 String metodoPago(dynamic m) => switch ('$m') {
       'EFECTIVO' => 'Efectivo',

@@ -51,13 +51,53 @@ class ReportesViewModel extends AsyncViewModel<ReportesData> {
     }
     Map? reporte;
     if (listo) {
-      reporte = await repo.get(tipo, {
+      reporte = await repo.get(tipo, filtros);
+    }
+    return (reporte: reporte, productos: productos, almacenes: almacenes!);
+  }
+
+  Map<String, String> get filtros => {
         if (usaFechas) ...{'desde': dia(desde), 'hasta': dia(hasta)},
         if (tipo == 'kardex') 'producto_id': '$productoId',
         if (tipo == 'kardex' && almacenId != null) 'almacen_id': '$almacenId',
-      });
-    }
-    return (reporte: reporte, productos: productos, almacenes: almacenes!);
+      };
+
+  /// Hoy / 7 días / 30 días, como los botones de la web.
+  void rango(int dias) {
+    final n = DateTime.now();
+    hasta = DateTime(n.year, n.month, n.day);
+    desde = hasta.subtract(Duration(days: dias - 1));
+    load();
+  }
+
+  Future<(List<int>, String)> excel() async =>
+      (await repo.excel(tipo, filtros), '$tipo${usaFechas ? '_${dia(desde)}_${dia(hasta)}' : ''}.xlsx');
+
+  /// Tarjetas de totales por tipo de reporte (mismas que la web).
+  List<(String, String, String)> tarjetas(Map? r) {
+    final t = r?['totales'] as Map?;
+    if (t == null) return [];
+    return switch (tipo) {
+      'ventas_dia' => [
+          ('Vendido', money(t['total']), '${t['ventas']} ventas'),
+          ('Utilidad', money(t['utilidad']),
+              num0(t['total']) == 0 ? '' : '${(num0(t['utilidad']) / num0(t['total']) * 1000).round() / 10}% de margen'),
+          ('Descuentos', money(t['descuento']), '${t['canceladas']} cancelada(s)'),
+          ('IVA incluido', money(t['iva']), 'Efectivo ${money(t['efectivo'])}'),
+        ],
+      'ventas_producto' => [
+          ('Vendido', money(t['total']), '${t['cantidad']} unidades'),
+          ('Costo', money(t['costo']), ''),
+          ('Utilidad', money(t['utilidad']), '${t['margen']}% de margen'),
+        ],
+      'kardex' => [
+          ('Saldo inicial', '${r!['saldo_inicial']}', '${r['producto'] ?? ''}'),
+          ('Entradas', '${t['entrada']}', ''),
+          ('Salidas', '${t['salida']}', ''),
+          ('Saldo final', '${t['saldo']}', ''),
+        ],
+      _ => [],
+    };
   }
 
   void cambiar({String? tipo, DateTime? desde, DateTime? hasta, int? Function()? producto, int? Function()? almacen}) {

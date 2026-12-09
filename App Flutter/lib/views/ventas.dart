@@ -13,37 +13,61 @@ class VentasScreen extends StatelessWidget {
         builder: (context, vm) => PageBody(children: [
           PageTitle(
             'Ventas',
-            badge: '${vm.data!.length} registradas',
-            subtitle: 'Historial de ventas y detalle de recibos',
+            badge: '${vm.resumen.completadas} completadas · ${money(vm.resumen.total)}'
+                '${vm.resumen.canceladas > 0 ? ' · ${vm.resumen.canceladas} canceladas' : ''}',
+            subtitle: 'Historial de ventas, cancelaciones y reimpresión de tickets',
             actions: [PrimaryButton('Actualizar', icon: Icons.refresh, onPressed: vm.load)],
           ),
-          FilterSelect<String?>(
-            value: vm.estado,
-            options: const [(null, 'Todas'), ('COMPLETADA', 'Completadas'), ('CANCELADA', 'Canceladas')],
-            onChanged: vm.filtrar,
-          ),
+          // Filtros como la web: Desde, Hasta, Estado + Filtrar / Hoy / Limpiar.
+          Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            for (final inicio in [true, false])
+              OutlinedButton.icon(
+                icon: const Icon(Icons.event, size: 16),
+                label: Text('${inicio ? 'Desde' : 'Hasta'} ${fechaCorta(inicio ? vm.desde : vm.hasta)}'),
+                onPressed: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: (inicio ? vm.desde : vm.hasta) ?? DateTime.now(),
+                    firstDate: DateTime(2020),
+                    lastDate: DateTime.now(),
+                  );
+                  if (d != null) inicio ? vm.fechas(desde: d) : vm.fechas(hasta: d);
+                },
+              ),
+            FilterSelect<String?>(
+              value: vm.estado,
+              options: const [(null, 'Todas'), ('COMPLETADA', 'Completadas'), ('CANCELADA', 'Canceladas')],
+              onChanged: vm.filtrar,
+            ),
+            PrimaryButton('Filtrar', icon: Icons.filter_alt_outlined, onPressed: vm.load),
+            TextButton(onPressed: vm.hoy, child: const Text('Hoy')),
+            TextButton(onPressed: vm.limpiar, child: const Text('Limpiar')),
+          ]),
           DataCard(
             rows: vm.data!,
             emptyIcon: Icons.receipt_long_outlined,
             emptyText: 'No hay ventas registradas',
             actions: (v) => [
               ActionIcon(Icons.visibility_outlined, tooltip: 'Ver detalle', onPressed: () => verDetalle(context, v)),
-              if (Session.i.can('CANCELACIONES') && !VentasViewModel.cancelada(v))
+              if (Session.i.can('CANCELACIONES') && !VentasViewModel.cancelada(v) && v['turno_estado'] != 'CERRADO')
                 ActionIcon(Icons.block, tooltip: 'Cancelar venta', color: C.rose, onPressed: () => _cancelar(context, vm, v)),
             ],
             cols: [
               Col('Folio', (v) => Pill('#${v['venta_id']}', square: true), flex: 1),
-              Col('Estado', (v) => VentasViewModel.cancelada(v)
-                  ? const Pill('Cancelada', color: C.rose)
-                  : const Pill('Completada'), flex: 1),
-              Col('Cajero', (v) => Text('${v['cajero'] ?? '—'}', style: ts(14, color: C.slate300))),
               Col('Fecha', (v) => Text(fecha(v['fecha']), style: ts(14, color: C.slate400))),
               Col('Artículos', (v) => Tag('${VentasViewModel.articulos(v)} uds.', mono: false)),
-              Col('Total', (v) => Text(money(v['total']), style: ts(14, color: Colors.white, weight: FontWeight.w700))),
+              Col('Total', (v) {
+                final cancelada = VentasViewModel.cancelada(v);
+                return Text(money(v['total']),
+                    style: ts(14, color: cancelada ? C.slate500 : Colors.white, weight: FontWeight.w700)
+                        .copyWith(decoration: cancelada ? TextDecoration.lineThrough : null));
+              }),
               Col('Pago', (v) => Text(
                   {for (final p in (v['pagos'] as List? ?? [])) metodoPago(p['metodo'])}.join(' + ').ifEmpty(money(v['pago_con'])),
                   style: ts(14, color: C.slate400))),
-              Col('Cambio', (v) => Text(money(v['cambio']), style: ts(14, color: C.emerald, weight: FontWeight.w600))),
+              Col('Estado', (v) => VentasViewModel.cancelada(v)
+                  ? const Pill('Cancelada', color: C.rose)
+                  : const Pill('Completada'), flex: 1),
             ],
           ),
         ]),
@@ -137,7 +161,7 @@ Future<void> _cancelar(BuildContext context, VentasViewModel vm, Map venta) asyn
             controller: motivo,
             autofocus: true,
             maxLength: 255,
-            decoration: const InputDecoration(hintText: 'Ej. Error en el cobro', counterText: ''),
+            decoration: const InputDecoration(hintText: 'Ej. Cobro duplicado, el cliente devolvió el producto', counterText: ''),
           )),
     ),
   );

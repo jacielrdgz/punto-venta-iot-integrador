@@ -42,6 +42,14 @@ class Api {
     return _handle(await _red(() => client.get(uri, headers: _headers())));
   }
 
+  /// Archivo binario (p. ej. Excel de reportes). Errores del servidor llegan como JSON.
+  static Future<List<int>> bytes(String path, [Map<String, String>? query]) async {
+    final uri = Uri.parse('$apiUrl/$path').replace(queryParameters: query);
+    final res = await _red(() => client.get(uri, headers: _headers()..remove('Accept')));
+    if (res.statusCode != 200 || (res.headers['content-type'] ?? '').contains('json')) _handle(res);
+    return res.bodyBytes;
+  }
+
   static Future<dynamic> post(String path, [Object? body]) async {
     return _handle(await _red(() => client.post(Uri.parse('$apiUrl/$path'), headers: _headers(), body: jsonEncode(body ?? {}))));
   }

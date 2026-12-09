@@ -24,9 +24,7 @@ class TurnosScreen extends StatelessWidget {
 
           return PageBody(children: [
             PageTitle(
-              'Turno y Corte de Caja',
-              badge: turno != null ? 'Turno #${turno['turno_id']} abierto' : 'Sin turno activo',
-              badgeColor: turno != null ? C.emerald : C.slate400,
+              turno != null ? 'Turno #${turno['turno_id']} abierto' : 'Sin turno activo',
               subtitle: 'Control persistente de turno, efectivo esperado, cálculos y registro histórico de cortes',
               actions: [
                 if (turno != null)

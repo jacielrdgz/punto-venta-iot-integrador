@@ -1,9 +1,11 @@
 import '../api.dart';
 
 class VentasRepository {
-  /// estado: COMPLETADA | CANCELADA (null = todas).
-  Future<List> historial({String? estado}) async =>
-      await Api.get('ventas/get', estado == null ? null : {'estado': estado}) as List;
+  /// Filtros opcionales como la web: desde/hasta (yyyy-MM-dd) y estado COMPLETADA | CANCELADA.
+  Future<List> historial({String? estado, String? desde, String? hasta}) async {
+    final params = {'estado': ?estado, 'desde': ?desde, 'hasta': ?hasta};
+    return await Api.get('ventas/get', params.isEmpty ? null : params) as List;
+  }
 
   /// items: [{producto_id, cantidad, descuento?}]; pagos: [{metodo, monto, referencia?}]
   Future<Map> registrar(List<Map<String, dynamic>> items, List<Map<String, dynamic>> pagos, {double descuentoGlobal = 0}) async =>
